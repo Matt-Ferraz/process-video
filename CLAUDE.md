@@ -50,13 +50,13 @@ Conventional Commits, one branch per change, PR, merge only when asked. No co-au
 
 ## Verified and not verified
 
-Verified: unit tests; `env.mjs` detection on Windows; the segmentation/report logic comes from a prototype validated on a 2 min 12 s h264 + Opus video (15 segments, good transcript, coherent screenshots).
+Verified: unit tests; `env.mjs` detection on Windows; full Docker pipeline on Windows (RTX 4060, driver 610.88) on a 2 min 12 s h264 + Opus video: 15 segments in about 31 s, container removed at the end. The `main-cuda` image (2.26 GB compressed, CUDA 13.0 runtime, needs driver >= 580) has `whisper-server` at `/app/build/bin` and `/usr/bin/ffmpeg`.
 
 Not verified yet (update this section when done):
 
-- The `main-cuda` image (2.26 GB compressed, CUDA 13.0 runtime, needs driver >= 580) contains `whisper-server` on its PATH and ffmpeg; the Dockerfile shows ffmpeg and `PATH` with `/app/build/bin`, but `whisper-server` is not named explicitly.
-- The full Docker pipeline end to end on Windows.
 - The whole macOS native path.
+- Reuse of an already running server on :8178 (covered by unit test only).
+- `--model openai`.
 
 ## Known problems
 
