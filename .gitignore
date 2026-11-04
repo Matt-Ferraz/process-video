@@ -1,0 +1,9 @@
+node_modules/
+models/
+*.bin
+*.gguf
+*.part
+*-transcript/
+.work/
+.env
+.env.*

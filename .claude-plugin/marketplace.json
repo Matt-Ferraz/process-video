@@ -1,0 +1,13 @@
+{
+  "name": "process-video-claude",
+  "owner": {
+    "name": "Mateus Ferraz"
+  },
+  "plugins": [
+    {
+      "name": "process-video",
+      "source": "./",
+      "description": "Transcribe a video locally with Whisper and produce an HTML and Markdown report with timestamps and screenshots."
+    }
+  ]
+}

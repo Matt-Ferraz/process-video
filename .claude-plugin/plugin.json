@@ -1,0 +1,10 @@
+{
+  "name": "process-video",
+  "version": "0.1.0",
+  "description": "Transcribe a video locally with Whisper and produce an HTML and Markdown report with timestamps and screenshots.",
+  "author": {
+    "name": "Mateus Ferraz"
+  },
+  "repository": "https://github.com/Matt-Ferraz/process-video-claude",
+  "license": "UNLICENSED"
+}

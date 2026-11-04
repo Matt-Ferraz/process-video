@@ -1,0 +1,68 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What this is
+
+A Claude Code plugin (repo root is the plugin) with one skill, `process-video`: video in, local Whisper transcription out, as `transcricao.html` (self-contained, base64 images) and `transcricao.md`, with one screenshot per speech segment. Zero npm dependencies, Node >= 22, plain `.mjs`.
+
+## Commands
+
+```bash
+npm test                                   # node --test "tests/*.test.mjs"
+node --test tests/segment.test.mjs         # single file
+node scripts/env.mjs                       # detect environment and print the chosen plan
+node scripts/process-video.mjs <video>     # full pipeline
+node scripts/backend.mjs stop              # kill a container/server this skill left behind
+node scripts/install-model.mjs             # download the model with SHA-256 check
+```
+
+No lint or formatter is configured; match the surrounding style.
+
+## Architecture
+
+`process-video.mjs` orchestrates: `env.mjs` (detect + `choosePlan`) -> `backend.mjs` (start) -> `media.mjs` (ffmpeg audio) -> `segment.mjs` -> `transcribe.mjs` -> `media.mjs` (screenshots) -> `report.mjs`, with `stopBackend` in `finally` and SIGINT/SIGTERM handlers.
+
+Backend matrix, decided by `choosePlan` (pure function, unit-tested):
+
+| Situation | Backend | ffmpeg |
+| --- | --- | --- |
+| Server already answers `http://127.0.0.1:8178/health` | reused, never stopped | per OS below |
+| Windows | Docker, NVIDIA GPU, image `ghcr.io/ggml-org/whisper.cpp:main-cuda`, started per job, removed at the end | inside the image (`docker exec` on the running container, `docker run --rm` otherwise) |
+| macOS (Apple Silicon) | native Homebrew `whisper-server` (`brew install whisper-cpp`), killed at the end. Docker on Mac has no Metal, so never used | `brew install ffmpeg` |
+| `--model openai` | none | per OS |
+
+Rules that are easy to break:
+
+- Only stop what this skill started. A server already on :8178 belongs to the user (the Aula extension uses the same port and GPU while recording a class).
+- Timestamps come from the segment cuts, never from Whisper's internal timestamps, which drift on long windows.
+- Segmentation: 16 kHz mono, 100 ms frames, silence threshold = max(0.004, 8% of the p90 energy), pause >= 0.4 s, segments 6 to 25 s, a final segment shorter than 8 s is merged into the previous one (large-v3 q5_0 hallucinates "Legenda ..." on a short last chunk).
+- Server API is OpenAI style: `POST /v1/audio/transcriptions`, multipart `file`, `model`, `language`, `response_format=json`, `suppress_nst=true` (local only), `prompt` = fixed Portuguese lecture prompt + last 200 chars of the previous segment. No Authorization header for local.
+- Model `ggml-large-v3-q5_0.bin` lives outside the repo: `PROCESS_VIDEO_MODEL_DIR` or `~/.cache/process-video/models`. Models and binaries are gitignored. The same file the Aula extension uses can be shared by pointing `PROCESS_VIDEO_MODEL_DIR` at its `local-server/models`.
+- In Docker the host video directory is mounted read-only at `/in`, the output directory at `/out` (nested inside the video dir by default, so `containerPath` picks the longest matching host path). The image entrypoint is `bash -c`, so the server command is one string.
+- In Git Bash, running `whisper-server` or `docker` by hand needs `MSYS_NO_PATHCONV=1`, otherwise `/v1/...` and `/models` become Windows paths (404). The scripts set it for their own children.
+- `OPENAI_API_KEY` comes only from the environment. Never write it to a file.
+- The skill never pulls the Docker image or downloads the model by itself: `choosePlan` reports them as problems with the command and size.
+
+## Repo conventions
+
+Conventional Commits, one branch per change, PR, merge only when asked. No co-author or generated-by trailers anywhere. No comments in code. Docs, commits and code in English.
+
+## Verified and not verified
+
+Verified: unit tests; `env.mjs` detection on Windows; the segmentation/report logic comes from a prototype validated on a 2 min 12 s h264 + Opus video (15 segments, good transcript, coherent screenshots).
+
+Not verified yet (update this section when done):
+
+- The `main-cuda` image (2.26 GB compressed, CUDA 13.0 runtime, needs driver >= 580) contains `whisper-server` on its PATH and ffmpeg; the Dockerfile shows ffmpeg and `PATH` with `/app/build/bin`, but `whisper-server` is not named explicitly.
+- The full Docker pipeline end to end on Windows.
+- The whole macOS native path.
+
+## Known problems
+
+- ffmpeg builds found on a bare Windows box are unreliable: the Playwright one cannot open MP4, the BlueStacks one cannot decode Opus. That is why Windows uses the container's ffmpeg.
+- large-v3 q5_0 can hallucinate on short trailing chunks; the merge rule above is the mitigation.
+
+## Wanted later
+
+Screenshots also on scene changes, not only per segment.
