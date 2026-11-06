@@ -1,65 +1,132 @@
 # process-video-claude
 
-Claude Code plugin that transcribes a video with local Whisper and writes an HTML and Markdown report with timestamps and one screenshot per segment.
+Claude Code plugin that lets Claude understand a video.
 
-## Install
+Claude reads text and images, not video. This plugin translates a video into both: it transcribes the audio with Whisper running on your machine, takes screenshots along the timeline, and writes a Markdown file that interleaves them by timestamp. Claude then reads that file and looks at the screenshots, so it knows what was said and what was on screen, and can summarize the video, answer questions about it or act on it.
 
-```bash
-/plugin marketplace add Matt-Ferraz/process-video-claude
-/plugin install process-video@process-video-claude
+## How it works
+
+You attach a video in Claude Code, or paste its path, and ask something about it. The `process-video` skill then:
+
+1. Checks the environment (`scripts/env.mjs`) and stops with the exact command to run if something is missing. It never installs or downloads anything by itself.
+2. Starts a Whisper server for the job, unless one is already answering on `127.0.0.1:8178`, which is reused and left alone.
+3. Extracts the audio (16 kHz mono) with ffmpeg and cuts it at speech pauses into 6 to 25 second segments.
+4. Transcribes each segment, passing the end of the previous one as context.
+5. Takes a 1280 px wide screenshot one second into each segment and one every 5 seconds, so screen recordings that change without speech are still covered.
+6. Writes `transcricao.md` and `prints/` next to the video, and stops the server it started.
+7. Claude reads the Markdown and the screenshots and answers you.
+
+Steps 1 to 6 run outside the model and cost no tokens. Step 7 does: about 420 tokens per video minute for the text and about 1,230 per screenshot, which at the default interval is about 15k tokens per video minute. The final JSON of the run carries an estimate for the video at hand. Raise `--shot-interval` for long videos.
+
+Timestamps come from the pause cuts, not from Whisper, whose own timestamps drift on long audio.
+
+## Output
+
+```
+<video name>-transcript/
+  transcricao.md     # one "## [hh:mm:ss]" entry per segment or interval screenshot
+  prints/001.jpg ... # referenced from the Markdown by relative path
+  segments.json      # raw segments with start/end seconds and text
 ```
 
 ## Requirements
 
-Node 22 or newer on both systems.
+| | Windows | macOS |
+| --- | --- | --- |
+| Hardware | NVIDIA GPU, driver with CUDA 13 support | Apple Silicon |
+| Runtime | Node 22+, Docker Desktop with WSL2 GPU support | Node 22+, Homebrew |
+| Whisper | `ghcr.io/ggml-org/whisper.cpp:main-cuda` image, about 2.3 GB compressed | `whisper-server` from `brew install whisper-cpp`, Metal |
+| ffmpeg | inside the Docker image | `brew install ffmpeg` |
+| Model | `ggml-large-v3-q5_0.bin`, about 1.1 GB | same |
 
-### Windows
+macOS does not use Docker because containers there cannot reach the GPU (Metal), so Whisper would run on CPU only. On both systems the server lives only for the duration of the job.
 
-- Docker Desktop with WSL2 and an NVIDIA GPU.
-- `docker pull ghcr.io/ggml-org/whisper.cpp:main-cuda` (about 2.3 GB compressed, needs an NVIDIA driver that supports CUDA 13).
-- The Whisper model, see below.
+## Installation
 
-### macOS (Apple Silicon)
+### 1. Plugin
+
+In Claude Code:
+
+```
+/plugin marketplace add Matt-Ferraz/process-video-claude
+/plugin install process-video@process-video-claude
+```
+
+### 2. Whisper and ffmpeg
+
+Windows, with Docker Desktop running:
+
+```bash
+docker pull ghcr.io/ggml-org/whisper.cpp:main-cuda
+```
+
+macOS:
 
 ```bash
 brew install whisper-cpp ffmpeg
 ```
 
-## Model
+### 3. Model
 
-`ggml-large-v3-q5_0.bin` goes in `~/.cache/process-video/models`, or in the folder set by `PROCESS_VIDEO_MODEL_DIR`.
+The model is looked up in `PROCESS_VIDEO_MODEL_DIR`, or in `~/.cache/process-video/models` when the variable is not set. If you already have `ggml-large-v3-q5_0.bin` somewhere, point the variable at its folder instead of downloading it again.
+
+Windows:
+
+```bash
+setx PROCESS_VIDEO_MODEL_DIR "C:\path\to\models"
+```
+
+macOS (zsh):
+
+```bash
+echo 'export PROCESS_VIDEO_MODEL_DIR="$HOME/path/to/models"' >> ~/.zshrc
+```
+
+Restart Claude Code afterwards so it sees the variable.
+
+To download it instead, from the plugin folder (the file is checked against a pinned SHA-256):
 
 ```bash
 node scripts/install-model.mjs
 ```
 
-The download is checked against a pinned SHA-256.
+### 4. Check
 
-## Use
+```bash
+node scripts/env.mjs
+```
 
-Ask Claude to process a video, or run it directly:
+`plan.problems` must be empty.
+
+## Usage
+
+Attach the video or paste its path and ask, for example: "summarize this video and list the decisions taken in it". The skill can also run by hand:
 
 ```bash
 node scripts/process-video.mjs path/to/video.mp4
 ```
 
-Output goes to `path/to/video-transcript/` (`transcricao.html`, `transcricao.md`, `prints/`).
-
 | Flag | Default | Meaning |
 | --- | --- | --- |
 | `--out` | `<video dir>/<name>-transcript` | Output folder |
-| `--model` | `local` | `local` or `openai` (needs `OPENAI_API_KEY` in the environment) |
+| `--model` | `local` | `local`, or `openai` to use the OpenAI transcription API with `OPENAI_API_KEY` from the environment |
 | `--language` | `pt` | Spoken language |
 | `--shot-offset` | `1` | Seconds after a segment starts for its screenshot |
-| `--shot-interval` | `5` | Also take a screenshot every N seconds, interleaved by time. `0` disables |
-| `--no-html` | off | Skip `transcricao.html` |
+| `--shot-interval` | `5` | Extra screenshot every N seconds. `0` disables |
 
-The backend starts for the job and stops right after. A server already running on port 8178 is reused and left running.
+## Limits
+
+- One run at a time: the Docker container has a fixed name.
+- The transcription prompt is tuned for Portuguese lectures.
+- Whisper large-v3 q5_0 can hallucinate on very short trailing audio; a final segment under 8 seconds is merged into the previous one to avoid it.
+- The macOS path has not been run end to end yet.
 
 ## Development
+
+Zero npm dependencies.
 
 ```bash
 npm test
 ```
 
-See `CLAUDE.md` for architecture and decisions.
+Architecture, decisions and what is verified are in `CLAUDE.md`.

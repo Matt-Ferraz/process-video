@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-A Claude Code plugin (repo root is the plugin) with one skill, `process-video`: video in, local Whisper transcription out, as `transcricao.html` (self-contained, base64 images) and `transcricao.md`, with one screenshot per speech segment. Zero npm dependencies, Node >= 22, plain `.mjs`.
+A Claude Code plugin (repo root is the plugin) with one skill, `process-video`. It is a video-to-Claude translator: the scripts turn a video into `transcricao.md` (speech by timestamp) plus `prints/*.jpg`, and the skill then has Claude read the Markdown and look at the screenshots to digest the video. The Markdown is the only report; there is no HTML output on purpose (nobody reads it through Claude and base64 images would cost about 1M tokens for 3 minutes). Zero npm dependencies, Node >= 22, plain `.mjs`.
 
 ## Commands
 
@@ -21,7 +21,7 @@ No lint or formatter is configured; match the surrounding style.
 
 ## Architecture
 
-`process-video.mjs` orchestrates: `env.mjs` (detect + `choosePlan`) -> `backend.mjs` (start) -> `media.mjs` (ffmpeg audio) -> `segment.mjs` -> `transcribe.mjs` -> `media.mjs` (screenshots) -> `report.mjs`, with `stopBackend` in `finally` and SIGINT/SIGTERM handlers.
+`process-video.mjs` orchestrates: `env.mjs` (detect + `choosePlan`) -> `backend.mjs` (start) -> `media.mjs` (ffmpeg audio) -> `segment.mjs` -> `transcribe.mjs` -> `timeline.mjs` -> `media.mjs` (screenshots) -> `report.mjs` (Markdown) -> `tokens.mjs` (estimate in the final JSON), with `stopBackend` in `finally` and SIGINT/SIGTERM handlers.
 
 Backend matrix, decided by `choosePlan` (pure function, unit-tested):
 
