@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buildHtml, buildMarkdown } from '../scripts/report.mjs';
+import { buildMarkdown } from '../scripts/report.mjs';
 import { planTimeline } from '../scripts/timeline.mjs';
 
 const spoken = [
@@ -33,12 +33,9 @@ test('shots never go past the end of the video', () => {
   assert.ok(timeline.every((entry) => entry.shotAt <= 21.9));
 });
 
-test('report renders image-only entries without a text paragraph', () => {
+test('report renders image-only entries without a text line', () => {
   const entries = [{ startSeconds: 5, endSeconds: 5, text: '' }];
   const meta = { videoName: 'tela.mp4', duration: 10, language: 'pt' };
   const markdown = buildMarkdown(entries, ['001.jpg'], meta);
-  const html = buildHtml(entries, ['AAA'], meta);
-  assert.match(markdown, /!\[00:00:05\]\(prints\/001\.jpg\)/u);
-  assert.doesNotMatch(html, /<p><\/p>/u);
-  assert.match(html, /<section><h2>\[00:00:05\]<\/h2><img [^>]+><\/section>/u);
+  assert.match(markdown, /## \[00:00:05\]\n\n!\[00:00:05\]\(prints\/001\.jpg\)\n$/u);
 });

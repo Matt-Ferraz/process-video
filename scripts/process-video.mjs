@@ -4,7 +4,7 @@ import { parseArgs } from 'node:util';
 import { startBackend, stopBackend } from './backend.mjs';
 import { choosePlan, detect } from './env.mjs';
 import { createFfmpeg, extractAudio, takeScreenshot } from './media.mjs';
-import { buildHtml, buildMarkdown } from './report.mjs';
+import { buildMarkdown } from './report.mjs';
 import { RATE, segment } from './segment.mjs';
 import { planTimeline } from './timeline.mjs';
 import { estimateTokens } from './tokens.mjs';
@@ -18,7 +18,6 @@ const { values, positionals } = parseArgs({
     language: { type: 'string', default: 'pt' },
     'shot-offset': { type: 'string', default: '1' },
     'shot-interval': { type: 'string', default: '5' },
-    'no-html': { type: 'boolean', default: false },
   },
 });
 
@@ -26,7 +25,7 @@ const log = (message) => process.stderr.write(`${message}\n`);
 
 const video = positionals[0] ? path.resolve(positionals[0]) : null;
 if (!video || !fs.existsSync(video)) {
-  log('usage: node process-video.mjs <video> [--out dir] [--model local|openai] [--language pt] [--shot-offset 1]');
+  log('usage: node process-video.mjs <video> [--out dir] [--model local|openai] [--language pt] [--shot-offset 1] [--shot-interval 5]');
   process.exit(1);
 }
 if (!['local', 'openai'].includes(values.model)) {
@@ -87,8 +86,8 @@ try {
 
   const url = values.model === 'openai' ? OPENAI_URL : LOCAL_URL;
   const apiKey = values.model === 'openai' ? process.env.OPENAI_API_KEY : undefined;
-  const segments = await transcribe(chunks, { url, language: values.language, apiKey }, (done, total, start, text) =>
-    log(`[${done}/${total}] ${start.toFixed(1)}s ${text}`),
+  const segments = await transcribe(chunks, { url, language: values.language, apiKey }, (done, total) =>
+    log(`transcribed ${done}/${total}`),
   );
 
   const timeline = planTimeline(segments, duration, { offset: shotOffset, interval: shotInterval });
@@ -99,17 +98,13 @@ try {
 
   const meta = { videoName, duration, language: values.language };
   fs.writeFileSync(path.join(outDir, 'transcricao.md'), buildMarkdown(timeline, imageNames, meta));
-  if (!values['no-html']) {
-    const imagesBase64 = imageNames.map((name) => fs.readFileSync(path.join(printsDir, name)).toString('base64'));
-    fs.writeFileSync(path.join(outDir, 'transcricao.html'), buildHtml(timeline, imagesBase64, meta));
-  }
   fs.writeFileSync(path.join(outDir, 'segments.json'), JSON.stringify(segments, null, 2));
 
   console.log(
     JSON.stringify({
       outDir,
-      html: values['no-html'] ? null : path.join(outDir, 'transcricao.html'),
       markdown: path.join(outDir, 'transcricao.md'),
+      prints: printsDir,
       segments: segments.length,
       screenshots: timeline.length,
       estimateTokens: estimateTokens(segments, timeline.length, duration),
