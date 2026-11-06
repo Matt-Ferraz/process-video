@@ -13,14 +13,14 @@ Claude cannot watch video. This skill translates one into something Claude can r
 2. Check the environment:
 
    ```bash
-   node "${CLAUDE_PLUGIN_ROOT}/scripts/env.mjs"
+   node "${CLAUDE_PLUGIN_ROOT}/scripts/env.mjs" --model-dir "${user_config.model_dir}"
    ```
 
    Read `plan.problems`. If it is not empty, show each problem to the user and stop. Never run `docker pull`, `brew install` or the model download without the user's approval: state the command and the size first (Docker image about 2.3 GB compressed, model about 1.1 GB).
 3. Run the pipeline:
 
    ```bash
-   node "${CLAUDE_PLUGIN_ROOT}/scripts/process-video.mjs" "<video>" [--out <dir>] [--model local|openai] [--language pt] [--shot-offset 1] [--shot-interval 5]
+   node "${CLAUDE_PLUGIN_ROOT}/scripts/process-video.mjs" "<video>" --model-dir "${user_config.model_dir}" [--out <dir>] [--model local|openai] [--language pt] [--shot-offset 1] [--shot-interval 5]
    ```
 
    It starts the backend if needed, transcribes, takes screenshots, writes `transcricao.md`, and stops only what it started. stderr carries progress only; stdout ends with one JSON line: `outDir`, `markdown`, `prints`, `segments`, `screenshots`, `estimateTokens`.
@@ -58,4 +58,4 @@ Everything up to writing the Markdown runs outside the model and costs nothing. 
 - Windows uses Docker with the NVIDIA GPU, macOS uses the native Homebrew `whisper-server`. Both are stopped when the transcription ends.
 - One run at a time: the Docker container has a fixed name, so a second run removes the first one's container.
 - Never print or write `OPENAI_API_KEY`.
-- The model lives outside the repo: `PROCESS_VIDEO_MODEL_DIR` or `~/.cache/process-video/models`. Install with `node "${CLAUDE_PLUGIN_ROOT}/scripts/install-model.mjs"` after the user approves the download.
+- The model lives outside the repo. Its folder comes from the plugin option `model_dir` (set with `/config` or when the plugin is enabled), passed as `--model-dir` in the commands above; when it is empty, `PROCESS_VIDEO_MODEL_DIR` or `~/.cache/process-video/models` is used. Always pass `--model-dir` exactly as written above. Install with `node "${CLAUDE_PLUGIN_ROOT}/scripts/install-model.mjs" --model-dir "${user_config.model_dir}"` after the user approves the download.

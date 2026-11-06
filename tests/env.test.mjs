@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { choosePlan } from '../scripts/env.mjs';
+import { choosePlan, modelDir, setModelDir, setModelDirFromArgs } from '../scripts/env.mjs';
 
 const base = {
   platform: 'win32',
@@ -47,4 +47,24 @@ test('openai mode needs the key and skips the local backend', () => {
   assert.match(choosePlan(base, 'openai').problems[0], /OPENAI_API_KEY/u);
   const plan = choosePlan({ ...base, openaiKey: true }, 'openai');
   assert.deepEqual([plan.backend, plan.problems], ['none', []]);
+});
+
+test('model dir from the plugin option overrides the environment', () => {
+  const previous = process.env.PROCESS_VIDEO_MODEL_DIR;
+  process.env.PROCESS_VIDEO_MODEL_DIR = '/from/env';
+  setModelDirFromArgs(['video.mp4', '--model-dir', ' /from/plugin ']);
+  assert.equal(modelDir(), '/from/plugin');
+  process.env.PROCESS_VIDEO_MODEL_DIR = previous ?? '';
+  if (previous === undefined) delete process.env.PROCESS_VIDEO_MODEL_DIR;
+});
+
+test('an empty or unsubstituted plugin option keeps the environment value', () => {
+  const previous = process.env.PROCESS_VIDEO_MODEL_DIR;
+  process.env.PROCESS_VIDEO_MODEL_DIR = '/from/env';
+  setModelDir('');
+  setModelDir('${user_config.model_dir}');
+  setModelDir(undefined);
+  assert.equal(modelDir(), '/from/env');
+  process.env.PROCESS_VIDEO_MODEL_DIR = previous ?? '';
+  if (previous === undefined) delete process.env.PROCESS_VIDEO_MODEL_DIR;
 });
