@@ -35,9 +35,26 @@ Transcribes a video with a local Whisper server and writes `transcricao.html` (s
 | `--language` | `pt` | Spoken language code |
 | `--shot-offset` | `1` | Seconds after the segment start for the screenshot |
 | `--shot-interval` | `5` | Also take a screenshot every N seconds, interleaved by time (image-only entries). `0` disables. A periodic shot closer than N/2 seconds to a segment shot is skipped. Useful for screen recordings where the picture changes without speech |
+| `--no-html` | off | Skip `transcricao.html` (the Markdown and `prints/` are still written) |
+
+## Token cost
+
+Measured on one video (2:52, 20 segments, 35 screenshots at 1280x720). The final JSON carries `estimateTokens` (`textTokens`, `imageTokens`, `textPerMinute`, `imagesPerMinute`), a rough estimate: tell the user these numbers when you report.
+
+| Step | Tokens |
+| --- | --- |
+| Audio extraction, Whisper, screenshots, writing the `.html` and `.md` | 0 (runs outside the model) |
+| Fixed: this SKILL.md, `env.mjs`, `process-video.mjs` | about 2-3k per run |
+| stdout of `process-video.mjs` (one line per segment) | about 550 per video minute |
+| Reading `transcricao.md` | about 420 per video minute, duplicates the stdout, read only if something is missing |
+| Looking at the screenshots | about 1,230 per screenshot; with `--shot-interval 5` about 12 per minute, so about 15k per video minute |
+| Reading `transcricao.html` | never: about 3.9 MB for 3 minutes, about 1M tokens |
+
+Text only is about 1k per video minute; viewing every screenshot is about 16k.
 
 ## Rules
 
+- Never open `transcricao.html`. Look at screenshots only when the user asks, and prefer a sample (a few `prints/*.jpg`) over all of them.
 - A server already answering on `http://127.0.0.1:8178/health` is reused and never stopped.
 - Windows uses Docker with the NVIDIA GPU, macOS uses the native Homebrew `whisper-server`. Both are stopped when the transcription ends.
 - Never print or write `OPENAI_API_KEY`.

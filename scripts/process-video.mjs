@@ -7,6 +7,7 @@ import { createFfmpeg, extractAudio, takeScreenshot } from './media.mjs';
 import { buildHtml, buildMarkdown } from './report.mjs';
 import { RATE, segment } from './segment.mjs';
 import { planTimeline } from './timeline.mjs';
+import { estimateTokens } from './tokens.mjs';
 import { LOCAL_URL, OPENAI_URL, transcribe } from './transcribe.mjs';
 
 const { values, positionals } = parseArgs({
@@ -17,6 +18,7 @@ const { values, positionals } = parseArgs({
     language: { type: 'string', default: 'pt' },
     'shot-offset': { type: 'string', default: '1' },
     'shot-interval': { type: 'string', default: '5' },
+    'no-html': { type: 'boolean', default: false },
   },
 });
 
@@ -96,18 +98,21 @@ try {
   });
 
   const meta = { videoName, duration, language: values.language };
-  const imagesBase64 = imageNames.map((name) => fs.readFileSync(path.join(printsDir, name)).toString('base64'));
   fs.writeFileSync(path.join(outDir, 'transcricao.md'), buildMarkdown(timeline, imageNames, meta));
-  fs.writeFileSync(path.join(outDir, 'transcricao.html'), buildHtml(timeline, imagesBase64, meta));
+  if (!values['no-html']) {
+    const imagesBase64 = imageNames.map((name) => fs.readFileSync(path.join(printsDir, name)).toString('base64'));
+    fs.writeFileSync(path.join(outDir, 'transcricao.html'), buildHtml(timeline, imagesBase64, meta));
+  }
   fs.writeFileSync(path.join(outDir, 'segments.json'), JSON.stringify(segments, null, 2));
 
   console.log(
     JSON.stringify({
       outDir,
-      html: path.join(outDir, 'transcricao.html'),
+      html: values['no-html'] ? null : path.join(outDir, 'transcricao.html'),
       markdown: path.join(outDir, 'transcricao.md'),
       segments: segments.length,
       screenshots: timeline.length,
+      estimateTokens: estimateTokens(segments, timeline.length, duration),
     }),
   );
 } finally {
