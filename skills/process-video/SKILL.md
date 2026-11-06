@@ -20,7 +20,7 @@ Transcribes a video with a local Whisper server and writes `transcricao.html` (s
 3. Run the pipeline:
 
    ```bash
-   node "${CLAUDE_PLUGIN_ROOT}/scripts/process-video.mjs" "<video>" [--out <dir>] [--model local|openai] [--language pt] [--shot-offset 1]
+   node "${CLAUDE_PLUGIN_ROOT}/scripts/process-video.mjs" "<video>" [--out <dir>] [--model local|openai] [--language pt] [--shot-offset 1] [--shot-interval 5]
    ```
 
    It starts the backend if needed, transcribes, takes screenshots, writes the report, and stops only what it started. Progress goes to stderr, the final JSON (`outDir`, `html`, `markdown`, `segments`) to stdout.
@@ -34,6 +34,7 @@ Transcribes a video with a local Whisper server and writes `transcricao.html` (s
 | `--model` | `local` | `local` uses the local Whisper server, `openai` uses the OpenAI API with `OPENAI_API_KEY` from the environment |
 | `--language` | `pt` | Spoken language code |
 | `--shot-offset` | `1` | Seconds after the segment start for the screenshot |
+| `--shot-interval` | `5` | Also take a screenshot every N seconds, interleaved by time (image-only entries). `0` disables. A periodic shot closer than N/2 seconds to a segment shot is skipped. Useful for screen recordings where the picture changes without speech |
 
 ## Rules
 

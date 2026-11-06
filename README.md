@@ -51,6 +51,7 @@ Output goes to `path/to/video-transcript/` (`transcricao.html`, `transcricao.md`
 | `--model` | `local` | `local` or `openai` (needs `OPENAI_API_KEY` in the environment) |
 | `--language` | `pt` | Spoken language |
 | `--shot-offset` | `1` | Seconds after a segment starts for its screenshot |
+| `--shot-interval` | `5` | Also take a screenshot every N seconds, interleaved by time. `0` disables |
 
 The backend starts for the job and stops right after. A server already running on port 8178 is reused and left running.
 

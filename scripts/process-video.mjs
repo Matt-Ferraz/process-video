@@ -6,6 +6,7 @@ import { choosePlan, detect } from './env.mjs';
 import { createFfmpeg, extractAudio, takeScreenshot } from './media.mjs';
 import { buildHtml, buildMarkdown } from './report.mjs';
 import { RATE, segment } from './segment.mjs';
+import { planTimeline } from './timeline.mjs';
 import { LOCAL_URL, OPENAI_URL, transcribe } from './transcribe.mjs';
 
 const { values, positionals } = parseArgs({
@@ -15,6 +16,7 @@ const { values, positionals } = parseArgs({
     model: { type: 'string', default: 'local' },
     language: { type: 'string', default: 'pt' },
     'shot-offset': { type: 'string', default: '1' },
+    'shot-interval': { type: 'string', default: '5' },
   },
 });
 
@@ -36,6 +38,11 @@ const outDir = path.resolve(values.out ?? path.join(videoDir, `${path.parse(vide
 const printsDir = path.join(outDir, 'prints');
 const workDir = path.join(outDir, '.work');
 const shotOffset = Number(values['shot-offset']);
+const shotInterval = Number(values['shot-interval']);
+if (!(shotOffset >= 0) || !(shotInterval >= 0)) {
+  log('--shot-offset and --shot-interval must be numbers >= 0');
+  process.exit(1);
+}
 
 const env = await detect();
 const plan = choosePlan(env, values.model);
@@ -82,16 +89,16 @@ try {
     log(`[${done}/${total}] ${start.toFixed(1)}s ${text}`),
   );
 
-  const imageNames = segments.map((_, index) => `${String(index + 1).padStart(3, '0')}.jpg`);
-  segments.forEach((item, index) => {
-    const at = Math.min(item.startSeconds + shotOffset, Math.max(0, duration - 0.1));
-    takeScreenshot(ffmpeg, video, at.toFixed(2), path.join(printsDir, imageNames[index]));
+  const timeline = planTimeline(segments, duration, { offset: shotOffset, interval: shotInterval });
+  const imageNames = timeline.map((_, index) => `${String(index + 1).padStart(3, '0')}.jpg`);
+  timeline.forEach((entry, index) => {
+    takeScreenshot(ffmpeg, video, entry.shotAt.toFixed(2), path.join(printsDir, imageNames[index]));
   });
 
   const meta = { videoName, duration, language: values.language };
   const imagesBase64 = imageNames.map((name) => fs.readFileSync(path.join(printsDir, name)).toString('base64'));
-  fs.writeFileSync(path.join(outDir, 'transcricao.md'), buildMarkdown(segments, imageNames, meta));
-  fs.writeFileSync(path.join(outDir, 'transcricao.html'), buildHtml(segments, imagesBase64, meta));
+  fs.writeFileSync(path.join(outDir, 'transcricao.md'), buildMarkdown(timeline, imageNames, meta));
+  fs.writeFileSync(path.join(outDir, 'transcricao.html'), buildHtml(timeline, imagesBase64, meta));
   fs.writeFileSync(path.join(outDir, 'segments.json'), JSON.stringify(segments, null, 2));
 
   console.log(
@@ -100,6 +107,7 @@ try {
       html: path.join(outDir, 'transcricao.html'),
       markdown: path.join(outDir, 'transcricao.md'),
       segments: segments.length,
+      screenshots: timeline.length,
     }),
   );
 } finally {

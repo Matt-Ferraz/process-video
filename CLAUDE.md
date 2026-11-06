@@ -63,6 +63,10 @@ Not verified yet (update this section when done):
 - ffmpeg builds found on a bare Windows box are unreliable: the Playwright one cannot open MP4, the BlueStacks one cannot decode Opus. That is why Windows uses the container's ffmpeg.
 - large-v3 q5_0 can hallucinate on short trailing chunks; the merge rule above is the mitigation.
 
+## Screenshots
+
+`timeline.mjs` (`planTimeline`) merges speech segments (screenshot at start + `--shot-offset`) with fixed-interval shots (`--shot-interval`, default 5 s, `0` disables). Interval entries have empty text and render image-only. A periodic shot closer than interval/2 to a segment shot is dropped.
+
 ## Wanted later
 
-Screenshots also on scene changes, not only per segment.
+Screenshots on scene changes, not only per segment and per interval.

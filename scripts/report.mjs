@@ -35,8 +35,7 @@ export function buildMarkdown(segments, imageNames, { videoName, duration, langu
       '',
       `![${clock(segment.startSeconds)}](prints/${imageNames[index]})`,
       '',
-      segment.text,
-      '',
+      ...(segment.text ? [segment.text, ''] : []),
     ]),
   ].join('\n');
 }
@@ -46,7 +45,7 @@ export function buildHtml(segments, imagesBase64, { videoName, duration, languag
   const cards = segments
     .map(
       (segment, index) =>
-        `<section><h2>[${clock(segment.startSeconds)}]</h2><img alt="${clock(segment.startSeconds)}" src="data:image/jpeg;base64,${imagesBase64[index]}"><p>${escapeHtml(segment.text)}</p></section>`,
+        `<section><h2>[${clock(segment.startSeconds)}]</h2><img alt="${clock(segment.startSeconds)}" src="data:image/jpeg;base64,${imagesBase64[index]}">${segment.text ? `<p>${escapeHtml(segment.text)}</p>` : ''}</section>`,
     )
     .join('\n');
   const title = `${labels.heading}: ${escapeHtml(videoName)}`;
