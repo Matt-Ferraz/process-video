@@ -57,6 +57,8 @@ Verified: unit tests; `env.mjs` detection on Windows; full Docker pipeline on Wi
 Not verified yet (update this section when done):
 
 - The whole macOS native path.
+- Install through `/plugin marketplace add` from the private repo, and `${user_config.model_dir}` being substituted inside the installed skill (only the scripts with `--model-dir` were run).
+- Whether an attached video reaches the skill as a usable file path.
 - Reuse of an already running server on :8178 (covered by unit test only).
 - `--model openai`.
 

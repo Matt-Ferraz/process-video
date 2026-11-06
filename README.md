@@ -16,7 +16,7 @@ You attach a video in Claude Code, or paste its path, and ask something about it
 6. Writes `transcricao.md` and `prints/` next to the video, and stops the server it started.
 7. Claude reads the Markdown and the screenshots and answers you.
 
-Steps 1 to 6 run outside the model and cost no tokens. Step 7 does: about 420 tokens per video minute for the text and about 1,230 per screenshot, which at the default interval is about 15k tokens per video minute. The final JSON of the run carries an estimate for the video at hand. Raise `--shot-interval` for long videos.
+Steps 1 to 6 run outside the model: the only cost is the skill text and the two script runs, about 2-3k tokens. Step 7 is where the tokens go: about 420 tokens per video minute for the text and about 1,230 per screenshot, which at the default interval is about 15k tokens per video minute. The final JSON of the run carries an estimate for the video at hand. Raise `--shot-interval` for long videos.
 
 Timestamps come from the pause cuts, not from Whisper, whose own timestamps drift on long audio.
 
@@ -44,6 +44,8 @@ macOS does not use Docker because containers there cannot reach the GPU (Metal),
 ## Installation
 
 ### 1. Plugin
+
+The repository is private, so the machine needs git access to it: an SSH key loaded in `ssh-agent`, or an HTTPS credential stored by the git credential helper (`gh auth login` then `gh auth setup-git`). Without an SSH key, set `CLAUDE_CODE_PLUGIN_PREFER_HTTPS=1`.
 
 In Claude Code:
 
@@ -86,26 +88,28 @@ echo 'export PROCESS_VIDEO_MODEL_DIR="$HOME/path/to/models"' >> ~/.zshrc
 
 Restart Claude Code afterwards so it sees the variable.
 
-To download the model instead, from the plugin folder (the file is checked against a pinned SHA-256; `--model-dir` picks the target folder):
+To download the model instead, from a clone of this repository (the file is checked against a pinned SHA-256; without `--model-dir` it goes to `PROCESS_VIDEO_MODEL_DIR` or `~/.cache/process-video/models`):
 
 ```bash
-node scripts/install-model.mjs
+node scripts/install-model.mjs --model-dir "/path/to/models"
 ```
 
 ### 4. Check
 
+From a clone of this repository, pass the same folder you gave the plugin option (leave the flag out if you use the environment variable):
+
 ```bash
-node scripts/env.mjs
+node scripts/env.mjs --model-dir "/path/to/models"
 ```
 
-`plan.problems` must be empty.
+`plan.problems` must be empty. You can also just ask Claude to process a video: the skill runs this check first and tells you what is missing.
 
 ## Usage
 
-Attach the video or paste its path and ask, for example: "summarize this video and list the decisions taken in it". The skill can also run by hand:
+Attach the video or paste its path and ask, for example: "summarize this video and list the decisions taken in it". The skill can also run by hand from a clone:
 
 ```bash
-node scripts/process-video.mjs path/to/video.mp4
+node scripts/process-video.mjs path/to/video.mp4 --model-dir "/path/to/models"
 ```
 
 | Flag | Default | Meaning |
@@ -123,6 +127,7 @@ node scripts/process-video.mjs path/to/video.mp4
 - The transcription prompt is tuned for Portuguese lectures.
 - Whisper large-v3 q5_0 can hallucinate on very short trailing audio; a final segment under 8 seconds is merged into the previous one to avoid it.
 - The macOS path has not been run end to end yet.
+- Installing through the marketplace and the `model_dir` option reaching the scripts inside an installed plugin were not verified yet.
 
 ## Development
 
