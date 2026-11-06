@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import { MODEL_FILE, modelDir } from './env.mjs';
+import { MODEL_FILE, modelDir, setModelDirFromArgs } from './env.mjs';
 
 const MODEL_URL = `https://huggingface.co/ggerganov/whisper.cpp/resolve/main/${MODEL_FILE}`;
 const SHA256 = 'd75795ecff3f83b5faa89d1900604ad8c780abd5739fae406de19f23ecd98ad1';
@@ -14,6 +14,7 @@ async function sha256(file) {
   return hash.digest('hex');
 }
 
+setModelDirFromArgs(process.argv.slice(2));
 const target = path.join(modelDir(), MODEL_FILE);
 fs.mkdirSync(modelDir(), { recursive: true });
 

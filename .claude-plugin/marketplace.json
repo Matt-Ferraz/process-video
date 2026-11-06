@@ -7,7 +7,7 @@
     {
       "name": "process-video",
       "source": "./",
-      "description": "Transcribe a video locally with Whisper and produce an HTML and Markdown report with timestamps and screenshots."
+      "description": "Lets Claude understand a video: transcribes it locally with Whisper and turns it into a Markdown transcript with timestamped screenshots that Claude reads."
     }
   ]
 }

@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { parseArgs } from 'node:util';
 
 export const PORT = 8178;
 export const HEALTH_URL = `http://127.0.0.1:${PORT}/health`;
@@ -14,6 +15,18 @@ export function modelDir() {
   return (
     process.env.PROCESS_VIDEO_MODEL_DIR ?? path.join(os.homedir(), '.cache', 'process-video', 'models')
   );
+}
+
+export function setModelDir(value) {
+  if (typeof value !== 'string') return;
+  const trimmed = value.trim();
+  if (trimmed === '' || trimmed.startsWith('${')) return;
+  process.env.PROCESS_VIDEO_MODEL_DIR = trimmed;
+}
+
+export function setModelDirFromArgs(args) {
+  const { values } = parseArgs({ args, options: { 'model-dir': { type: 'string' } }, strict: false });
+  setModelDir(values['model-dir']);
 }
 
 function succeeds(command, args) {
@@ -77,6 +90,7 @@ export function choosePlan(env, model) {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  setModelDirFromArgs(process.argv.slice(2));
   const env = await detect();
   console.log(JSON.stringify({ env, plan: choosePlan(env, 'local') }, null, 2));
 }

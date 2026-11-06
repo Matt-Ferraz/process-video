@@ -68,7 +68,9 @@ brew install whisper-cpp ffmpeg
 
 ### 3. Model
 
-The model is looked up in `PROCESS_VIDEO_MODEL_DIR`, or in `~/.cache/process-video/models` when the variable is not set. If you already have `ggml-large-v3-q5_0.bin` somewhere, point the variable at its folder instead of downloading it again.
+The plugin has one option, `model_dir`: the folder that holds `ggml-large-v3-q5_0.bin`. Claude Code asks for it when the plugin is enabled, and you can change it later in `/config`. If you already have the file somewhere, point the option at its folder instead of downloading it again.
+
+When the option is empty, the model is looked up in the `PROCESS_VIDEO_MODEL_DIR` environment variable, then in `~/.cache/process-video/models`. Setting the variable instead of the option:
 
 Windows:
 
@@ -84,7 +86,7 @@ echo 'export PROCESS_VIDEO_MODEL_DIR="$HOME/path/to/models"' >> ~/.zshrc
 
 Restart Claude Code afterwards so it sees the variable.
 
-To download it instead, from the plugin folder (the file is checked against a pinned SHA-256):
+To download the model instead, from the plugin folder (the file is checked against a pinned SHA-256; `--model-dir` picks the target folder):
 
 ```bash
 node scripts/install-model.mjs
@@ -113,6 +115,7 @@ node scripts/process-video.mjs path/to/video.mp4
 | `--language` | `pt` | Spoken language |
 | `--shot-offset` | `1` | Seconds after a segment starts for its screenshot |
 | `--shot-interval` | `5` | Extra screenshot every N seconds. `0` disables |
+| `--model-dir` | plugin option, then `PROCESS_VIDEO_MODEL_DIR`, then `~/.cache/process-video/models` | Folder with the model |
 
 ## Limits
 

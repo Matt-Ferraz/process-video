@@ -1,10 +1,17 @@
 {
   "name": "process-video",
-  "version": "0.1.0",
-  "description": "Transcribe a video locally with Whisper and produce an HTML and Markdown report with timestamps and screenshots.",
+  "version": "0.2.0",
+  "description": "Lets Claude understand a video: transcribes it locally with Whisper and turns it into a Markdown transcript with timestamped screenshots that Claude reads.",
   "author": {
     "name": "Mateus Ferraz"
   },
   "repository": "https://github.com/Matt-Ferraz/process-video-claude",
-  "license": "UNLICENSED"
+  "license": "UNLICENSED",
+  "userConfig": {
+    "model_dir": {
+      "type": "directory",
+      "title": "Whisper model folder",
+      "description": "Folder that holds ggml-large-v3-q5_0.bin. Leave empty to use PROCESS_VIDEO_MODEL_DIR or ~/.cache/process-video/models."
+    }
+  }
 }

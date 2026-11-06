@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { startBackend, stopBackend } from './backend.mjs';
-import { choosePlan, detect } from './env.mjs';
+import { choosePlan, detect, setModelDir } from './env.mjs';
 import { createFfmpeg, extractAudio, takeScreenshot } from './media.mjs';
 import { buildMarkdown } from './report.mjs';
 import { RATE, segment } from './segment.mjs';
@@ -18,14 +18,16 @@ const { values, positionals } = parseArgs({
     language: { type: 'string', default: 'pt' },
     'shot-offset': { type: 'string', default: '1' },
     'shot-interval': { type: 'string', default: '5' },
+    'model-dir': { type: 'string' },
   },
 });
+setModelDir(values['model-dir']);
 
 const log = (message) => process.stderr.write(`${message}\n`);
 
 const video = positionals[0] ? path.resolve(positionals[0]) : null;
 if (!video || !fs.existsSync(video)) {
-  log('usage: node process-video.mjs <video> [--out dir] [--model local|openai] [--language pt] [--shot-offset 1] [--shot-interval 5]');
+  log('usage: node process-video.mjs <video> [--out dir] [--model local|openai] [--language pt] [--shot-offset 1] [--shot-interval 5] [--model-dir dir]');
   process.exit(1);
 }
 if (!['local', 'openai'].includes(values.model)) {
