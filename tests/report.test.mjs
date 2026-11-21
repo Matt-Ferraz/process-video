@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { containerPath } from '../scripts/media.mjs';
+import { containerPath, hasVideoStream } from '../scripts/media.mjs';
 import { buildMarkdown, clock } from '../scripts/report.mjs';
 
 const segments = [
@@ -23,6 +23,29 @@ test('markdown keeps segment text and no html report is built', () => {
   const markdown = buildMarkdown(segments, ['001.jpg', '002.jpg'], meta);
   assert.match(markdown, /olá <b>mundo<\/b>/u);
   assert.doesNotMatch(markdown, /base64/u);
+});
+
+test('audio only markdown has timestamps and text but no screenshots', () => {
+  const markdown = buildMarkdown(segments, null, { ...meta, videoName: 'voz.m4a' });
+  assert.match(markdown, /Áudio: `voz\.m4a` \(01:02:20\)\.\n/u);
+  assert.match(markdown, /## \[01:02:05\]\n\nfim/u);
+  assert.doesNotMatch(markdown, /prints\//u);
+  assert.doesNotMatch(markdown, /print foi tirado/u);
+});
+
+function fakeFfmpeg(failure) {
+  return {
+    translate: (file) => file,
+    run: () => {
+      if (failure) throw new Error(failure);
+    },
+  };
+}
+
+test('hasVideoStream is false only when ffmpeg finds no video stream', () => {
+  assert.equal(hasVideoStream(fakeFfmpeg(null), 'aula.mp4'), true);
+  assert.equal(hasVideoStream(fakeFfmpeg("ffmpeg failed: Stream map '0:V:0' matches no streams."), 'voz.m4a'), false);
+  assert.throws(() => hasVideoStream(fakeFfmpeg('ffmpeg failed: No such file'), 'x.mp4'), /No such file/u);
 });
 
 test('containerPath maps host files into mounts', () => {

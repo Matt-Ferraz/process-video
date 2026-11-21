@@ -49,6 +49,16 @@ export function extractAudio(ffmpeg, video, pcmFile) {
   return new Int16Array(buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + even));
 }
 
+export function hasVideoStream(ffmpeg, video) {
+  try {
+    ffmpeg.run(['-i', ffmpeg.translate(video), '-map', '0:V:0', '-frames:v', '1', '-f', 'null', '-']);
+    return true;
+  } catch (error) {
+    if (/matches no streams/u.test(error.message)) return false;
+    throw error;
+  }
+}
+
 export function takeScreenshot(ffmpeg, video, seconds, imageFile) {
   ffmpeg.run([
     '-ss', String(seconds), '-i', ffmpeg.translate(video),
