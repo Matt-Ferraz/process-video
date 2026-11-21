@@ -3,7 +3,7 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { startBackend, stopBackend } from './backend.mjs';
 import { choosePlan, detect, setModelDir } from './env.mjs';
-import { createFfmpeg, extractAudio, takeScreenshot } from './media.mjs';
+import { createFfmpeg, extractAudio, hasVideoStream, takeScreenshot } from './media.mjs';
 import { buildMarkdown } from './report.mjs';
 import { RATE, segment } from './segment.mjs';
 import { planTimeline } from './timeline.mjs';
@@ -17,17 +17,21 @@ const { values, positionals } = parseArgs({
     model: { type: 'string', default: 'local' },
     language: { type: 'string', default: 'pt' },
     'shot-offset': { type: 'string', default: '1' },
-    'shot-interval': { type: 'string', default: '5' },
+    'shot-interval': { type: 'string' },
+    'max-shots': { type: 'string', default: '60' },
     'model-dir': { type: 'string' },
+    'audio-only': { type: 'boolean', default: false },
   },
 });
 setModelDir(values['model-dir']);
+
+const DEFAULT_MAX_SHOTS = 60;
 
 const log = (message) => process.stderr.write(`${message}\n`);
 
 const video = positionals[0] ? path.resolve(positionals[0]) : null;
 if (!video || !fs.existsSync(video)) {
-  log('usage: node process-video.mjs <video> [--out dir] [--model local|openai] [--language pt] [--shot-offset 1] [--shot-interval 5] [--model-dir dir]');
+  log('usage: node process-video.mjs <video> [--out dir] [--model local|openai] [--language pt] [--shot-offset 1] [--shot-interval s] [--max-shots 60] [--model-dir dir] [--audio-only]');
   process.exit(1);
 }
 if (!['local', 'openai'].includes(values.model)) {
@@ -41,8 +45,11 @@ const outDir = path.resolve(values.out ?? path.join(videoDir, `${path.parse(vide
 const printsDir = path.join(outDir, 'prints');
 const workDir = path.join(outDir, '.work');
 const shotOffset = Number(values['shot-offset']);
-const shotInterval = Number(values['shot-interval']);
-if (!(shotOffset >= 0) || !(shotInterval >= 0)) {
+const shotInterval = values['shot-interval'] === undefined ? null : Number(values['shot-interval']);
+const rawMaxShots = values['max-shots'].trim();
+const parsedMaxShots = rawMaxShots === '' ? Number.NaN : Number(rawMaxShots);
+const maxShots = parsedMaxShots >= 0 ? Math.floor(parsedMaxShots) : DEFAULT_MAX_SHOTS;
+if (!(shotOffset >= 0) || !(shotInterval === null || shotInterval >= 0)) {
   log('--shot-offset and --shot-interval must be numbers >= 0');
   process.exit(1);
 }
@@ -54,7 +61,6 @@ if (plan.problems.length > 0) {
   process.exit(2);
 }
 
-fs.mkdirSync(printsDir, { recursive: true });
 fs.mkdirSync(workDir, { recursive: true });
 
 let handle = null;
@@ -83,6 +89,8 @@ try {
 
   const samples = extractAudio(ffmpeg, video, path.join(workDir, 'audio.pcm'));
   const duration = samples.length / RATE;
+  const audioOnly = values['audio-only'] || !hasVideoStream(ffmpeg, video);
+  if (audioOnly) log('audio only: no screenshots');
   const chunks = segment(samples);
   log(`${chunks.length} segments`);
 
@@ -92,11 +100,17 @@ try {
     log(`transcribed ${done}/${total}`),
   );
 
-  const timeline = planTimeline(segments, duration, { offset: shotOffset, interval: shotInterval });
-  const imageNames = timeline.map((_, index) => `${String(index + 1).padStart(3, '0')}.jpg`);
-  timeline.forEach((entry, index) => {
-    takeScreenshot(ffmpeg, video, entry.shotAt.toFixed(2), path.join(printsDir, imageNames[index]));
-  });
+  let timeline = segments;
+  let imageNames = null;
+  if (!audioOnly) {
+    timeline = planTimeline(segments, duration, { offset: shotOffset, interval: shotInterval, maxShots });
+    imageNames = timeline.map((_, index) => `${String(index + 1).padStart(3, '0')}.jpg`);
+    fs.mkdirSync(printsDir, { recursive: true });
+    timeline.forEach((entry, index) => {
+      takeScreenshot(ffmpeg, video, entry.shotAt.toFixed(2), path.join(printsDir, imageNames[index]));
+    });
+  }
+  const screenshots = imageNames ? imageNames.length : 0;
 
   const meta = { videoName, duration, language: values.language };
   fs.writeFileSync(path.join(outDir, 'transcricao.md'), buildMarkdown(timeline, imageNames, meta));
@@ -106,10 +120,11 @@ try {
     JSON.stringify({
       outDir,
       markdown: path.join(outDir, 'transcricao.md'),
-      prints: printsDir,
+      prints: audioOnly ? null : printsDir,
+      audioOnly,
       segments: segments.length,
-      screenshots: timeline.length,
-      estimateTokens: estimateTokens(segments, timeline.length, duration),
+      screenshots,
+      estimateTokens: estimateTokens(segments, screenshots, duration),
     }),
   );
 } finally {

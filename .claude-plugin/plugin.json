@@ -1,6 +1,6 @@
 {
   "name": "process-video",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Lets Claude understand a video: transcribes it locally with Whisper and turns it into a Markdown transcript with timestamped screenshots that Claude reads.",
   "author": {
     "name": "Mateus Ferraz"
@@ -12,6 +12,14 @@
       "type": "directory",
       "title": "Whisper model folder",
       "description": "Folder that holds ggml-large-v3-q5_0.bin. Leave empty to use PROCESS_VIDEO_MODEL_DIR or ~/.cache/process-video/models."
+    },
+    "max_shots": {
+      "type": "number",
+      "title": "Max screenshots per video",
+      "description": "Upper bound of screenshots Claude gets to look at. The interval between them is chosen to fill this budget. Each costs about 1,230 tokens, and the API accepts at most 100 images per conversation on 200k-context models.",
+      "default": 60,
+      "min": 1,
+      "max": 100
     }
   }
 }

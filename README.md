@@ -12,11 +12,11 @@ You attach a video in Claude Code, or paste its path, and ask something about it
 2. Starts a Whisper server for the job, unless one is already answering on `127.0.0.1:8178`, which is reused and left alone.
 3. Extracts the audio (16 kHz mono) with ffmpeg and cuts it at speech pauses into 6 to 25 second segments.
 4. Transcribes each segment, passing the end of the previous one as context.
-5. Takes a 1280 px wide screenshot one second into each segment and one every 5 seconds, so screen recordings that change without speech are still covered.
+5. Takes a 1280 px wide screenshot one second into each segment, plus periodic ones in between so screen recordings that change without speech are still covered. The total is capped (60 by default) and the interval between periodic shots is chosen to fill that budget: a 2 minute video gets a shot every second or so, a 30 minute video gets one every 30 seconds or so, and either way Claude sees the whole timeline.
 6. Writes `transcricao.md` and `prints/` next to the video, and stops the server it started.
 7. Claude reads the Markdown and the screenshots and answers you.
 
-Steps 1 to 6 run outside the model: the only cost is the skill text and the two script runs, about 2-3k tokens. Step 7 is where the tokens go: about 420 tokens per video minute for the text and about 1,230 per screenshot, which at the default interval is about 15k tokens per video minute. The final JSON of the run carries an estimate for the video at hand. Raise `--shot-interval` for long videos.
+Steps 1 to 6 run outside the model: the only cost is the skill text and the two script runs, about 2-3k tokens. Step 7 is where the tokens go: about 420 tokens per video minute for the text and about 1,230 per screenshot, so the screenshots cost at most `max_shots` x 1,230 (about 74k at the default 60) whatever the video length. The final JSON of the run carries an estimate for the video at hand.
 
 Timestamps come from the pause cuts, not from Whisper, whose own timestamps drift on long audio.
 
@@ -70,7 +70,7 @@ brew install whisper-cpp ffmpeg
 
 ### 3. Model
 
-The plugin has one option, `model_dir`: the folder that holds `ggml-large-v3-q5_0.bin`. Claude Code asks for it when the plugin is enabled, and you can change it later in `/config`. If you already have the file somewhere, point the option at its folder instead of downloading it again.
+The plugin has two options, `model_dir` and `max_shots` (see Usage). `model_dir` is the folder that holds `ggml-large-v3-q5_0.bin`. Claude Code asks for it when the plugin is enabled, and you can change it later in `/config`. If you already have the file somewhere, point the option at its folder instead of downloading it again.
 
 When the option is empty, the model is looked up in the `PROCESS_VIDEO_MODEL_DIR` environment variable, then in `~/.cache/process-video/models`. Setting the variable instead of the option:
 
@@ -118,11 +118,14 @@ node scripts/process-video.mjs path/to/video.mp4 --model-dir "/path/to/models"
 | `--model` | `local` | `local`, or `openai` to use the OpenAI transcription API with `OPENAI_API_KEY` from the environment |
 | `--language` | `pt` | Spoken language |
 | `--shot-offset` | `1` | Seconds after a segment starts for its screenshot |
-| `--shot-interval` | `5` | Extra screenshot every N seconds. `0` disables |
+| `--max-shots` | `60` | Cap on screenshots. The periodic interval is chosen automatically to fill it (at least 1 s). `0` removes the cap. Set by the plugin option `max_shots` |
+| `--shot-interval` | auto | Minimum seconds between periodic screenshots; the cap can only widen it. `0` means no periodic shots |
+| `--audio-only` | auto | No screenshots, timestamp and text only. On by itself when the input has no video stream (a voice message `.m4a`, an `.mp3`) |
 | `--model-dir` | plugin option, then `PROCESS_VIDEO_MODEL_DIR`, then `~/.cache/process-video/models` | Folder with the model |
 
 ## Limits
 
+- Image limits: the API takes at most 100 images per request on 200k-context models (600 on others), counted across the whole conversation including earlier tool results, and 20 per message on claude.ai. That is why `max_shots` tops out at 100 and defaults to 60: it leaves room for other images in the same conversation.
 - One run at a time: the Docker container has a fixed name.
 - The transcription prompt is tuned for Portuguese lectures.
 - Whisper large-v3 q5_0 can hallucinate on very short trailing audio; a final segment under 8 seconds is merged into the previous one to avoid it.

@@ -1,7 +1,12 @@
 const LABELS = {
-  pt: { heading: 'Transcrição', video: 'Vídeo', note: 'Cada print foi tirado após o início do trecho.' },
-  en: { heading: 'Transcript', video: 'Video', note: 'Each screenshot was taken after the start of the segment.' },
+  pt: { heading: 'Transcrição', video: 'Vídeo', audio: 'Áudio', note: 'Cada print foi tirado após o início do trecho.' },
+  en: { heading: 'Transcript', video: 'Video', audio: 'Audio', note: 'Each screenshot was taken after the start of the segment.' },
 };
+
+function sourceLine(labels, videoName, duration, audioOnly) {
+  if (audioOnly) return `${labels.audio}: \`${videoName}\` (${clock(duration)}).`;
+  return `${labels.video}: \`${videoName}\` (${clock(duration)}). ${labels.note}`;
+}
 
 export function clock(seconds) {
   const total = Math.floor(seconds);
@@ -11,16 +16,16 @@ export function clock(seconds) {
 
 export function buildMarkdown(segments, imageNames, { videoName, duration, language }) {
   const labels = LABELS[language] ?? LABELS.en;
+  const audioOnly = !imageNames;
   return [
     `# ${labels.heading}: ${videoName}`,
     '',
-    `${labels.video}: \`${videoName}\` (${clock(duration)}). ${labels.note}`,
+    sourceLine(labels, videoName, duration, audioOnly),
     '',
     ...segments.flatMap((segment, index) => [
       `## [${clock(segment.startSeconds)}]`,
       '',
-      `![${clock(segment.startSeconds)}](prints/${imageNames[index]})`,
-      '',
+      ...(audioOnly ? [] : [`![${clock(segment.startSeconds)}](prints/${imageNames[index]})`, '']),
       ...(segment.text ? [segment.text, ''] : []),
     ]),
   ].join('\n');
