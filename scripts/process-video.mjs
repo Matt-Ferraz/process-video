@@ -3,11 +3,11 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { startBackend, stopBackend } from './backend.mjs';
 import { choosePlan, detect, setModelDir } from './env.mjs';
-import { createFfmpeg, extractAudio, hasVideoStream, takeScreenshot } from './media.mjs';
+import { createFfmpeg, extractAudio, hasVideoStream, jpegSize, takeScreenshot } from './media.mjs';
 import { buildMarkdown } from './report.mjs';
 import { RATE, segment } from './segment.mjs';
 import { planTimeline } from './timeline.mjs';
-import { estimateTokens } from './tokens.mjs';
+import { measuredTokens, skillTokens } from './tokens.mjs';
 import { LOCAL_URL, OPENAI_URL, transcribe } from './transcribe.mjs';
 
 const { values, positionals } = parseArgs({
@@ -110,10 +110,16 @@ try {
       takeScreenshot(ffmpeg, video, entry.shotAt.toFixed(2), path.join(printsDir, imageNames[index]));
     });
   }
-  const screenshots = imageNames ? imageNames.length : 0;
+  const shotSizes = (imageNames ?? []).map((name) => jpegSize(fs.readFileSync(path.join(printsDir, name))));
 
   const meta = { videoName, duration, language: values.language };
-  fs.writeFileSync(path.join(outDir, 'transcricao.md'), buildMarkdown(timeline, imageNames, meta));
+  const tokens = measuredTokens({
+    markdown: buildMarkdown(timeline, imageNames, meta),
+    shotSizes,
+    durationSeconds: duration,
+    skillTokens: skillTokens(),
+  });
+  fs.writeFileSync(path.join(outDir, 'transcricao.md'), buildMarkdown(timeline, imageNames, { ...meta, tokens }));
   fs.writeFileSync(path.join(outDir, 'segments.json'), JSON.stringify(segments, null, 2));
 
   console.log(
@@ -123,8 +129,9 @@ try {
       prints: audioOnly ? null : printsDir,
       audioOnly,
       segments: segments.length,
-      screenshots,
-      estimateTokens: estimateTokens(segments, screenshots, duration),
+      screenshots: shotSizes.length,
+      durationSeconds: Math.round(duration * 10) / 10,
+      tokenEstimate: tokens,
     }),
   );
 } finally {
