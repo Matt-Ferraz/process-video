@@ -69,7 +69,9 @@ Not verified yet (update this section when done):
 
 ## Screenshots
 
-`timeline.mjs` (`planTimeline`) merges speech segments (screenshot at start + `--shot-offset`) with fixed-interval shots (`--shot-interval`, default 5 s, `0` disables). Interval entries have empty text and render image-only. A periodic shot closer than interval/2 to a segment shot is dropped.
+`timeline.mjs` (`planTimeline`) merges speech segments (screenshot at start + `--shot-offset`) with periodic shots. Periodic entries have empty text and render image-only; one closer than interval/2 to a segment shot is dropped.
+
+Density: `--max-shots` (default 60, `0` = no cap; plugin option `max_shots`, 1 to 100) caps the total and `planTimeline` bisects for the smallest interval (0.5 s steps, floor 1 s) that fits, so short videos are dense and long ones spread over the whole timeline. An explicit `--shot-interval` is a floor the cap can only widen; `0` disables periodic shots. With no cap and no interval the interval is 5 s. If the speech segments alone exceed the cap they are thinned evenly (first and last kept). Audio-only input: after extracting the audio, `hasVideoStream` runs ffmpeg with `-map 0:V:0` (capital `V` skips cover art) and treats "matches no streams" as no video; then `planTimeline` and every screenshot are skipped, no `prints/` is created and the Markdown has timestamp and text only. `--audio-only` forces it. The cap exists because the API takes 100 images per request on 200k-context models (600 on others), counted over the whole conversation, and 20 per message on claude.ai; each 1280x720 shot costs about 1,230 tokens.
 
 ## Wanted later
 
