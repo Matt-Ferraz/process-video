@@ -8,15 +8,37 @@ Claude reads text and images, not video. This plugin translates a video into bot
 
 You attach a video in Claude Code, or paste its path, and ask something about it. The `process-video` skill then:
 
-1. Checks the environment (`scripts/env.mjs`) and stops with the exact command to run if something is missing. It never installs or downloads anything by itself.
-2. Starts a Whisper server for the job, unless one is already answering on `127.0.0.1:8178`, which is reused and left alone.
-3. Extracts the audio (16 kHz mono) with ffmpeg and cuts it at speech pauses into 6 to 25 second segments.
-4. Transcribes each segment, passing the end of the previous one as context.
-5. Takes a 1280 px wide screenshot one second into each segment, plus periodic ones in between so screen recordings that change without speech are still covered. The total is capped (60 by default) and the interval between periodic shots is chosen to fill that budget: a 2 minute video gets a shot every second or so, a 30 minute video gets one every 30 seconds or so, and either way Claude sees the whole timeline.
-6. Writes `transcricao.md` and `prints/` next to the video, and stops the server it started.
-7. Claude reads the Markdown and the screenshots and answers you.
+1. Probes the file and the environment (`scripts/probe.mjs`): length, video or audio, resolution, and a token estimate with a recommended screenshot count. It stops with the exact command to run if something is missing, and never installs or downloads anything by itself.
+2. Claude picks the screenshot count (the recommendation unless the content calls for fewer) and tells you the length, the count and the estimated tokens before running.
+3. Starts a Whisper server for the job, unless one is already answering on `127.0.0.1:8178`, which is reused and left alone.
+4. Extracts the audio (16 kHz mono) with ffmpeg and cuts it at speech pauses into 6 to 25 second segments.
+5. Transcribes each segment, passing the end of the previous one as context.
+6. Takes screenshots with the long edge at 1280 px (portrait clips stay 720x1280, small videos are not upscaled): one a second into each segment, plus periodic ones in between so screen recordings that change without speech are still covered. The interval between periodic shots is chosen so the whole chosen count is spread over the whole timeline.
+7. Writes `transcricao.md` (with the token estimate in its header) and `prints/` next to the video, and stops the server it started.
+8. Claude reads the Markdown and every screenshot, answers you, and states the token estimate.
 
-Steps 1 to 6 run outside the model: the only cost is the skill text and the two script runs, about 2-3k tokens. Step 7 is where the tokens go: about 420 tokens per video minute for the text and about 1,230 per screenshot, so the screenshots cost at most `max_shots` x 1,230 (about 74k at the default 60) whatever the video length. The final JSON of the run carries an estimate for the video at hand.
+## Token cost
+
+Only reading the result costs tokens; transcription and screenshots run outside the model. All numbers are estimates:
+
+- A screenshot costs `ceil(width / 28) x ceil(height / 28)` tokens: 1,196 at 1280x720 or 720x1280, more for 4:3 and near-square sources (1,748 at 1280x1046).
+- The transcript costs about 600 tokens per video minute (376 to 1,010 measured, by how much is said).
+- The skill text and the tool calls add about 3k per run.
+
+The screenshot count is the lever. `probe.mjs` recommends the largest count that fits half of Claude's context window, the per-conversation image limit (100 images on 200k-context models, 600 on larger ones), the `max_shots` ceiling and one shot per second. On a 200k context that is about 80 screenshots, so a 2 minute video gets one every 2 seconds and a 30 minute one about every 25 seconds, for roughly 100k tokens either way.
+
+Measured on Windows (RTX 4060) with the recommended count:
+
+| Video | Length | Source | Screenshots | Tokens per screenshot | Transcript tokens/min | Total tokens | Total tokens/min |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Screen recording | 2.2 min | 1920x1080 | 78 | 1,196 | 616 | 97,192 | 44,145 |
+| Screen recording | 2.9 min | 1920x1080 | 69 | 1,196 | 480 | 86,450 | 30,073 |
+| Screen recording | 5.0 min | 1920x1080 | 77 | 1,196 | 381 | 96,543 | 19,312 |
+| Screen recording | 0.6 min | 1704x1392 | 24 | 1,748 | 692 | 44,900 | 77,521 |
+| macOS screen recording | 1.2 min | 3420x2224 | 48 | 1,380 | 703 | 69,621 | 58,679 |
+| Portrait clip | 1.0 min | 720x1280 | 60 | 1,196 | 813 | 75,119 | 75,173 |
+
+Tokens per minute fall as videos get longer, because the screenshot count is bounded by the context window, not by the length. The probe estimate landed within 3% of the measured total. Transcription took 10 to 18 seconds per video minute on videos of 2 to 5 minutes, more on clips under a minute where starting the container dominates.
 
 Timestamps come from the pause cuts, not from Whisper, whose own timestamps drift on long audio.
 
@@ -70,7 +92,7 @@ brew install whisper-cpp ffmpeg
 
 ### 3. Model
 
-The plugin has two options, `model_dir` and `max_shots` (see Usage). `model_dir` is the folder that holds `ggml-large-v3-q5_0.bin`. Claude Code asks for it when the plugin is enabled, and you can change it later in `/config`. If you already have the file somewhere, point the option at its folder instead of downloading it again.
+The plugin has two options. `max_shots` (default 100, up to 600) is the ceiling for the screenshots Claude chooses per video. `model_dir` is the folder that holds `ggml-large-v3-q5_0.bin`. Claude Code asks for it when the plugin is enabled, and you can change it later in `/config`. If you already have the file somewhere, point the option at its folder instead of downloading it again.
 
 When the option is empty, the model is looked up in the `PROCESS_VIDEO_MODEL_DIR` environment variable, then in `~/.cache/process-video/models`. Setting the variable instead of the option:
 
@@ -118,19 +140,19 @@ node scripts/process-video.mjs path/to/video.mp4 --model-dir "/path/to/models"
 | `--model` | `local` | `local`, or `openai` to use the OpenAI transcription API with `OPENAI_API_KEY` from the environment |
 | `--language` | `pt` | Spoken language |
 | `--shot-offset` | `1` | Seconds after a segment starts for its screenshot |
-| `--max-shots` | `60` | Cap on screenshots. The periodic interval is chosen automatically to fill it (at least 1 s). `0` removes the cap. Set by the plugin option `max_shots` |
+| `--max-shots` | `60` | Number of screenshots; the skill passes the count Claude chose from `probe.mjs`. The periodic interval is chosen automatically to spread them (at least 1 s). `0` removes the cap |
 | `--shot-interval` | auto | Minimum seconds between periodic screenshots; the cap can only widen it. `0` means no periodic shots |
 | `--audio-only` | auto | No screenshots, timestamp and text only. On by itself when the input has no video stream (a voice message `.m4a`, an `.mp3`) |
 | `--model-dir` | plugin option, then `PROCESS_VIDEO_MODEL_DIR`, then `~/.cache/process-video/models` | Folder with the model |
 
 ## Limits
 
-- Image limits: the API takes at most 100 images per request on 200k-context models (600 on others), counted across the whole conversation including earlier tool results, and 20 per message on claude.ai. That is why `max_shots` tops out at 100 and defaults to 60: it leaves room for other images in the same conversation.
+- Image limits: the API takes at most 100 images per request on 200k-context models (600 on others), counted across the whole conversation including earlier tool results, and 20 per message on claude.ai. The skill passes the images already in the conversation to `probe.mjs`, so a second video in the same conversation gets fewer screenshots.
 - One run at a time: the Docker container has a fixed name.
 - The transcription prompt is tuned for Portuguese lectures.
 - Whisper large-v3 q5_0 can hallucinate on very short trailing audio; a final segment under 8 seconds is merged into the previous one to avoid it.
 - The macOS path has not been run end to end yet.
-- Installing through the marketplace and the `model_dir` option reaching the scripts inside an installed plugin were not verified yet.
+- Token numbers are estimates (4 characters per token for text); nothing here reads real usage.
 
 ## Development
 
