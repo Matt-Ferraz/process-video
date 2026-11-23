@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const CHARS_PER_TOKEN = 4;
-export const TEXT_TOKENS_PER_MINUTE = 420;
+export const TEXT_TOKENS_PER_MINUTE = 600;
 export const TOOL_OVERHEAD_TOKENS = 600;
 export const SHOT_LONG_EDGE = 1280;
 const PATCH = 28;

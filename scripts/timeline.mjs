@@ -1,4 +1,4 @@
-const STEP = 0.5;
+const STEP = 0.1;
 const AUTO_FLOOR = 1;
 const DEFAULT_FIXED_INTERVAL = 5;
 
