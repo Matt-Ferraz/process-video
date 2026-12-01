@@ -157,12 +157,14 @@ node scripts/probe.mjs path/to/video.mp4 --model-dir "/path/to/models"
 node scripts/process-video.mjs path/to/video.mp4 --model-dir "/path/to/models" --max-shots 80
 ```
 
+`probe.mjs` also takes `--ceiling` (default 100), `--context-window` (default 200000), `--images-in-conversation` (default 0) and `--model local|openai`. If a run is interrupted and a container or server is left behind, `node scripts/backend.mjs stop` removes only what the plugin started. `PROCESS_VIDEO_IMAGE` overrides the Docker image.
+
 | Flag | Default | Meaning |
 | --- | --- | --- |
 | `--out` | `<video dir>/<name>-transcript` | Output folder |
 | `--model` | `local` | `local`, or `openai` to use the OpenAI transcription API with `OPENAI_API_KEY` from the environment |
 | `--language` | `pt` | Spoken language |
-| `--max-shots` | `60` | Number of screenshots; the skill passes the count Claude chose from `probe.mjs`. The periodic interval is chosen automatically to spread them (at least 1 s). `0` removes the cap |
+| `--max-shots` | `60` | Number of screenshots; the skill passes the count Claude chose from `probe.mjs`. The periodic interval is chosen automatically to spread them (at least 1 s). `0` takes no screenshots (transcript only) |
 | `--shot-interval` | auto | Minimum seconds between periodic screenshots; the cap can only widen it. `0` means no periodic shots |
 | `--shot-offset` | `1` | Seconds after a segment starts for its screenshot |
 | `--audio-only` | auto | No screenshots, timestamp and text only. On by itself when the input has no video stream (a voice message `.m4a`, an `.mp3`) |
@@ -172,7 +174,7 @@ node scripts/process-video.mjs path/to/video.mp4 --model-dir "/path/to/models" -
 
 - Image limits: the API takes at most 100 images per request on 200k-context models (600 on others), counted across the whole conversation including earlier tool results, and 20 per message on claude.ai. The skill passes the images already in the conversation to `probe.mjs`, so a second video in the same conversation gets fewer screenshots.
 - One run at a time: the Docker container has a fixed name.
-- The transcription prompt is tuned for Portuguese lectures.
+- With `--language pt` (the default) each segment is sent with a prompt tuned for Portuguese lectures; other languages get only the end of the previous segment as context.
 - Whisper large-v3 q5_0 can hallucinate on very short trailing audio; a final segment under 8 seconds is merged into the previous one to avoid it.
 - The macOS path has not been run end to end yet.
 - Token numbers are estimates (4 characters per token for text); nothing here reads real usage.
