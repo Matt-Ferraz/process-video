@@ -95,7 +95,7 @@ export function stopBackend(handle) {
   if (handle.kind === 'docker' || handle.kind === 'native') fs.rmSync(STATE_FILE, { force: true });
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   if (process.argv[2] === 'stop') {
     const handle = fs.existsSync(STATE_FILE) ? JSON.parse(fs.readFileSync(STATE_FILE, 'utf8')) : null;
     stopBackend(handle);

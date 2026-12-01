@@ -49,6 +49,9 @@ const shotInterval = values['shot-interval'] === undefined ? null : Number(value
 const rawMaxShots = values['max-shots'].trim();
 const parsedMaxShots = rawMaxShots === '' ? Number.NaN : Number(rawMaxShots);
 const maxShots = parsedMaxShots >= 0 ? Math.floor(parsedMaxShots) : DEFAULT_MAX_SHOTS;
+if (maxShots === 0 && values['shot-interval'] !== undefined) {
+  log('--max-shots 0 takes no screenshots, so --shot-interval has no effect');
+}
 if (!(shotOffset >= 0) || !(shotInterval === null || shotInterval >= 0)) {
   log('--shot-offset and --shot-interval must be numbers >= 0');
   process.exit(1);
@@ -64,7 +67,10 @@ if (plan.problems.length > 0) {
 fs.mkdirSync(workDir, { recursive: true });
 
 let handle = null;
-const shutdown = () => stopBackend(handle);
+const shutdown = () => {
+  stopBackend(handle);
+  fs.rmSync(workDir, { recursive: true, force: true });
+};
 process.on('SIGINT', () => {
   shutdown();
   process.exit(130);
@@ -89,8 +95,9 @@ try {
 
   const samples = extractAudio(ffmpeg, video, path.join(workDir, 'audio.pcm'));
   const duration = samples.length / RATE;
-  const audioOnly = values['audio-only'] || !hasVideoStream(ffmpeg, video);
-  if (audioOnly) log('audio only: no screenshots');
+  const hasVideo = hasVideoStream(ffmpeg, video);
+  const audioOnly = values['audio-only'] || maxShots === 0 || !hasVideo;
+  if (audioOnly) log('no screenshots: transcript only');
   const chunks = segment(samples);
   log(`${chunks.length} segments`);
 
@@ -112,7 +119,7 @@ try {
   }
   const shotSizes = (imageNames ?? []).map((name) => jpegSize(fs.readFileSync(path.join(printsDir, name))));
 
-  const meta = { videoName, duration, language: values.language };
+  const meta = { videoName, duration, language: values.language, hasVideo };
   const tokens = measuredTokens({
     markdown: buildMarkdown(timeline, imageNames, meta),
     shotSizes,
@@ -136,5 +143,4 @@ try {
   );
 } finally {
   shutdown();
-  fs.rmSync(workDir, { recursive: true, force: true });
 }

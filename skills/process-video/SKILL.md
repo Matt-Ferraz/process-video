@@ -23,7 +23,7 @@ The goal is the best possible understanding of the video. Token cost matters les
    - `media`: `durationSeconds`, `hasVideo`, `width` and `height` of the source.
    - `estimate`: `recommendedShots`, `secondsBetweenShots`, `perShotTokens`, `transcriptTokens`, `screenshotTokens`, `overheadTokens`, `totalTokens` and `budgetTokens` (half of the context window, the most the video may take). `recommendedShots` is the largest count that fits the budget, the user's `max_shots` ceiling, the per-conversation image limit (100 on 200k-context models, 600 on larger ones) and one shot per second.
 3. Choose the screenshot count:
-   - Use `recommendedShots`. It is the best coverage that still fits.
+   - Use `recommendedShots`. It is the best coverage that still fits. If it is 0 for a video, the conversation has no image budget left: pass `--max-shots 0` (transcript only) and suggest a fresh conversation to see the screenshots.
    - Go lower only when the user asked for a quick or cheap pass, or when the picture barely changes (a talking head, a podcast with a still image): then about one shot every 20 to 30 seconds is enough.
    - Never go above `recommendedShots` unless the user explicitly asks for more and you have told them the cost; never above the ceiling.
    - Before running, tell the user in one line: length, video or audio, the screenshot count and spacing, and the estimated tokens (`totalTokens`). Example: "Vídeo de 12 min, 80 prints (1 a cada 9 s), cerca de 100 mil tokens para digerir."
@@ -34,7 +34,7 @@ The goal is the best possible understanding of the video. Token cost matters les
    node "${CLAUDE_PLUGIN_ROOT}/scripts/process-video.mjs" "<file>" --model-dir "${user_config.model_dir}" --max-shots <chosen count> [--out <dir>] [--model local|openai] [--language pt] [--shot-offset 1] [--shot-interval <s>] [--audio-only]
    ```
 
-   It starts the backend if needed, transcribes, takes the screenshots, writes `transcricao.md`, and stops only what it started. stderr carries progress only; stdout ends with one JSON line: `outDir`, `markdown`, `prints`, `audioOnly`, `segments`, `screenshots`, `durationSeconds`, `tokenEstimate`. When `audioOnly` is true, `prints` is null and `screenshots` is 0.
+   It starts the backend if needed, transcribes, takes the screenshots, writes `transcricao.md`, and stops only what it started. stderr carries progress only; stdout ends with one JSON line: `outDir`, `markdown`, `prints`, `audioOnly`, `segments`, `screenshots`, `durationSeconds`, `tokenEstimate`. `audioOnly` is true when no screenshots were taken (no video stream, `--audio-only` or `--max-shots 0`); then `prints` is null and `screenshots` is 0.
 5. Digest the video:
    - Read `transcricao.md`. Its header states the token estimate. Each `## [hh:mm:ss]` entry has a screenshot reference (`prints/NNN.jpg`, relative to `outDir`) and, for speech segments, the transcript. Image-only entries are the periodic screenshots. In an audio-only run the entries carry timestamp and text only: read the Markdown and skip the next two bullets.
    - Look at every screenshot with the Read tool, in order, several Read calls per turn, pairing each one with its timestamp and the speech around it.
@@ -47,8 +47,8 @@ The goal is the best possible understanding of the video. Token cost matters les
 | --- | --- | --- |
 | `--out` | `<file dir>/<file name>-transcript` | Output folder |
 | `--model` | `local` | `local` uses the local Whisper server, `openai` uses the OpenAI API with `OPENAI_API_KEY` from the environment |
-| `--language` | `pt` | Spoken language code |
-| `--max-shots` | `60` | Number of screenshots to take; pass the count chosen in step 3. Without `--shot-interval` the spacing between periodic shots is chosen automatically (at least 1 s) to use the whole count over the whole timeline. `0` removes the cap |
+| `--language` | `pt` | Spoken language as a two-letter Whisper code (`pt`, `en`, `es`); `pt` also sends the Portuguese lecture prompt |
+| `--max-shots` | `60` | Number of screenshots to take; pass the count chosen in step 3. Without `--shot-interval` the spacing between periodic shots is chosen automatically (at least 1 s) to use the whole count over the whole timeline. `0` takes no screenshots (transcript only) |
 | `--shot-interval` | auto | Minimum seconds between periodic screenshots (image-only entries). The count can only widen it. `0` means no periodic shots |
 | `--shot-offset` | `1` | Seconds after a speech segment starts for its screenshot |
 | `--audio-only` | auto | Skip every screenshot and write timestamp and text only. Turned on by itself when the input has no video stream (cover art does not count), so it is needed only to ignore the picture of a real video |

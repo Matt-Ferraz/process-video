@@ -18,9 +18,15 @@ async function withServer(handler, run) {
 }
 
 test('buildPrompt appends only the last 200 characters of the previous text', () => {
-  const prompt = buildPrompt('x'.repeat(500));
+  const prompt = buildPrompt('x'.repeat(500), 'pt');
   assert.ok(prompt.endsWith('x'.repeat(200)));
   assert.ok(!prompt.endsWith('x'.repeat(201)));
+});
+
+test('the Portuguese lecture prompt is sent only for Portuguese', () => {
+  assert.match(buildPrompt('', 'pt'), /português do Brasil/u);
+  assert.equal(buildPrompt('', 'en'), '');
+  assert.equal(buildPrompt('previous text', 'es'), 'previous text');
 });
 
 test('sends language, suppress_nst, previous context and no Authorization to a local server', async () => {
