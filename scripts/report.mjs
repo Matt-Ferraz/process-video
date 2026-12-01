@@ -31,9 +31,10 @@ function tokenLine(labels, tokens) {
   });
 }
 
-function sourceLine(labels, videoName, duration, audioOnly) {
-  if (audioOnly) return `${labels.audio}: \`${videoName}\` (${clock(duration)}).`;
-  return `${labels.video}: \`${videoName}\` (${clock(duration)}). ${labels.note}`;
+function sourceLine(labels, videoName, duration, audioOnly, hasVideo) {
+  const kind = hasVideo ? labels.video : labels.audio;
+  const note = audioOnly ? '' : ` ${labels.note}`;
+  return `${kind}: \`${videoName}\` (${clock(duration)}).${note}`;
 }
 
 export function clock(seconds) {
@@ -42,13 +43,13 @@ export function clock(seconds) {
   return `${part(Math.floor(total / 3600))}:${part(Math.floor((total % 3600) / 60))}:${part(total % 60)}`;
 }
 
-export function buildMarkdown(segments, imageNames, { videoName, duration, language, tokens }) {
+export function buildMarkdown(segments, imageNames, { videoName, duration, language, tokens, hasVideo }) {
   const labels = LABELS[language] ?? LABELS.en;
   const audioOnly = !imageNames;
   return [
     `# ${labels.heading}: ${videoName}`,
     '',
-    sourceLine(labels, videoName, duration, audioOnly),
+    sourceLine(labels, videoName, duration, audioOnly, hasVideo ?? !audioOnly),
     '',
     ...(tokens ? [tokenLine(labels, tokens), ''] : []),
     ...segments.flatMap((segment, index) => [

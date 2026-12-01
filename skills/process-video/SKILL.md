@@ -47,7 +47,7 @@ The goal is the best possible understanding of the video. Token cost matters les
 | --- | --- | --- |
 | `--out` | `<file dir>/<file name>-transcript` | Output folder |
 | `--model` | `local` | `local` uses the local Whisper server, `openai` uses the OpenAI API with `OPENAI_API_KEY` from the environment |
-| `--language` | `pt` | Spoken language code |
+| `--language` | `pt` | Spoken language as a two-letter Whisper code (`pt`, `en`, `es`); `pt` also sends the Portuguese lecture prompt |
 | `--max-shots` | `60` | Number of screenshots to take; pass the count chosen in step 3. Without `--shot-interval` the spacing between periodic shots is chosen automatically (at least 1 s) to use the whole count over the whole timeline. `0` takes no screenshots (transcript only) |
 | `--shot-interval` | auto | Minimum seconds between periodic screenshots (image-only entries). The count can only widen it. `0` means no periodic shots |
 | `--shot-offset` | `1` | Seconds after a speech segment starts for its screenshot |

@@ -2,12 +2,13 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
 export const PORT = 8178;
 export const HEALTH_URL = `http://127.0.0.1:${PORT}/health`;
 export const MODEL_FILE = 'ggml-large-v3-q5_0.bin';
+const INSTALL_SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'install-model.mjs');
 export const DOCKER_IMAGE =
   process.env.PROCESS_VIDEO_IMAGE ?? 'ghcr.io/ggml-org/whisper.cpp:main-cuda';
 
@@ -83,7 +84,9 @@ export function choosePlan(env, model) {
     if (backend === 'native' && !env.whisperServer)
       problems.push('whisper-server not found. Run: brew install whisper-cpp');
     if (!env.modelPresent)
-      problems.push(`Model missing in ${modelDir()}. Run: node scripts/install-model.mjs`);
+      problems.push(
+        `Model missing in ${modelDir()}. Run: node "${INSTALL_SCRIPT}" --model-dir "${modelDir()}" (about 1.1 GB), or point model_dir at the folder that already has ${MODEL_FILE}.`,
+      );
   }
 
   return { backend, ffmpeg: useDockerFfmpeg ? 'docker' : 'path', problems };

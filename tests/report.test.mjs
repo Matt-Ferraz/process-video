@@ -57,3 +57,9 @@ test('containerPath maps host files into mounts', () => {
   assert.equal(containerPath(mounts, '/videos/out/prints/001.jpg'), '/out/prints/001.jpg');
   assert.throws(() => containerPath(mounts, '/other/file'), /outside/u);
 });
+
+test('a video with no screenshots keeps the video label without the screenshot note', () => {
+  const markdown = buildMarkdown(segments, null, { ...meta, hasVideo: true });
+  assert.match(markdown, /Vídeo: `aula\.mp4` \(01:02:20\)\.\n/u);
+  assert.doesNotMatch(markdown, /print foi tirado/u);
+});

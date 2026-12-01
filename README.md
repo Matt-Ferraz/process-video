@@ -163,7 +163,7 @@ node scripts/process-video.mjs path/to/video.mp4 --model-dir "/path/to/models" -
 | --- | --- | --- |
 | `--out` | `<video dir>/<name>-transcript` | Output folder |
 | `--model` | `local` | `local`, or `openai` to use the OpenAI transcription API with `OPENAI_API_KEY` from the environment |
-| `--language` | `pt` | Spoken language |
+| `--language` | `pt` | Spoken language as a two-letter Whisper code (`pt`, `en`, `es`); `pt` also sends the Portuguese lecture prompt |
 | `--max-shots` | `60` | Number of screenshots; the skill passes the count Claude chose from `probe.mjs`. The periodic interval is chosen automatically to spread them (at least 1 s). `0` takes no screenshots (transcript only) |
 | `--shot-interval` | auto | Minimum seconds between periodic screenshots; the cap can only widen it. `0` means no periodic shots |
 | `--shot-offset` | `1` | Seconds after a segment starts for its screenshot |
