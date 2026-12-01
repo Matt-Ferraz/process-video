@@ -1,8 +1,99 @@
 # process-video-claude
 
-Claude Code plugin that lets Claude understand a video.
+Claude Code plugin that lets Claude understand a video or an audio file.
 
-Claude reads text and images, not video. This plugin translates a video into both: it transcribes the audio with Whisper running on your machine, takes screenshots along the timeline, and writes a Markdown file that interleaves them by timestamp. Claude then reads that file and looks at the screenshots, so it knows what was said and what was on screen, and can summarize the video, answer questions about it or act on it.
+Claude reads text and images, not video. This plugin translates a video into both: it transcribes the audio with Whisper running on your machine, takes screenshots along the timeline, and writes a Markdown file that interleaves them by timestamp. Claude then reads that file and looks at the screenshots, so it knows what was said and what was on screen, and can summarize the video, answer questions about it or act on it. Audio-only files (voice messages, podcasts) get the transcript without screenshots.
+
+## Installation
+
+### Requirements
+
+| | Windows | macOS |
+| --- | --- | --- |
+| Hardware | NVIDIA GPU, driver with CUDA 13 support | Apple Silicon |
+| Runtime | Node 22+, Docker Desktop with WSL2 GPU support | Node 22+, Homebrew |
+| Whisper | `ghcr.io/ggml-org/whisper.cpp:main-cuda` image, about 2.3 GB compressed | `whisper-server` from `brew install whisper-cpp`, Metal |
+| ffmpeg | inside the Docker image | `brew install ffmpeg` |
+| Model | `ggml-large-v3-q5_0.bin`, about 1.1 GB | same |
+
+macOS does not use Docker because containers there cannot reach the GPU (Metal), so Whisper would run on CPU only. On both systems the Whisper server lives only for the duration of a job.
+
+### 1. Plugin
+
+In Claude Code:
+
+```
+/plugin marketplace add Matt-Ferraz/process-video-claude
+/plugin install process-video@process-video-claude
+```
+
+From a shell, the same is `claude plugin marketplace add Matt-Ferraz/process-video-claude` and `claude plugin install process-video@process-video-claude`.
+
+When the plugin is enabled, Claude Code asks for two options (change them later in `/config`):
+
+- `model_dir`: the **folder** that holds `ggml-large-v3-q5_0.bin`, not the path of the file.
+- `max_shots`: the ceiling for the screenshots Claude takes per video. Default 100, up to 600.
+
+If the repository is private for you, the machine needs git access to it: an SSH key loaded in `ssh-agent`, or an HTTPS credential stored by the git credential helper (`gh auth login`, then `gh auth setup-git`). Without an SSH key, set `CLAUDE_CODE_PLUGIN_PREFER_HTTPS=1`.
+
+### 2. Whisper and ffmpeg
+
+Windows, with Docker Desktop running:
+
+```bash
+docker pull ghcr.io/ggml-org/whisper.cpp:main-cuda
+```
+
+macOS:
+
+```bash
+brew install whisper-cpp ffmpeg
+```
+
+### 3. Model
+
+If you already have `ggml-large-v3-q5_0.bin`, point `model_dir` at its folder. Otherwise download it with the plugin's script, which checks the file against a pinned SHA-256:
+
+```bash
+node scripts/install-model.mjs --model-dir "/path/to/models"
+```
+
+Run it from a clone of this repository, or from the installed plugin folder (`~/.claude/plugins/cache/process-video-claude/process-video/<version>/`). Then set `model_dir` to the same folder.
+
+When `model_dir` is empty, the model is looked up in the `PROCESS_VIDEO_MODEL_DIR` environment variable, then in `~/.cache/process-video/models`.
+
+### 4. Check
+
+```bash
+node scripts/env.mjs --model-dir "/path/to/models"
+```
+
+`plan.problems` must be empty. Or just ask Claude to process a video: the skill runs this check first and tells you what is missing.
+
+### Updating
+
+Installed plugins do not follow the repository on their own. To get a new version:
+
+```bash
+claude plugin marketplace update process-video-claude
+claude plugin update process-video@process-video-claude
+```
+
+Then restart Claude Code.
+
+### Let Claude install it
+
+Paste this into Claude Code on the machine where you want the plugin:
+
+```
+Install the Claude Code plugin process-video from the marketplace Matt-Ferraz/process-video-claude and get it working on this machine. Follow the Installation section of https://github.com/Matt-Ferraz/process-video-claude/blob/main/README.md.
+1. Detect the OS. Check node -v (22 or newer). On Windows check docker info and nvidia-smi; on macOS check brew -v and that it is Apple Silicon.
+2. Show me every install or download with its size and wait for my yes before running it: docker pull ghcr.io/ggml-org/whisper.cpp:main-cuda (about 2.3 GB) on Windows, brew install whisper-cpp ffmpeg on macOS, and the model ggml-large-v3-q5_0.bin (about 1.1 GB). Ask me first whether I already have the model somewhere.
+3. Install the plugin with claude plugin marketplace add Matt-Ferraz/process-video-claude and claude plugin install process-video@process-video-claude.
+4. If the model is missing, download it with node <plugin folder>/scripts/install-model.mjs --model-dir "<folder>" into a folder I approve.
+5. Run node <plugin folder>/scripts/env.mjs --model-dir "<folder>" and fix what plan.problems reports.
+6. Tell me to set model_dir to that folder (the folder, not the .bin file) in /config and to restart Claude Code.
+```
 
 ## How it works
 
@@ -16,6 +107,23 @@ You attach a video in Claude Code, or paste its path, and ask something about it
 6. Takes screenshots with the long edge at 1280 px (portrait clips stay 720x1280, small videos are not upscaled): one a second into each segment, plus periodic ones in between so screen recordings that change without speech are still covered. The interval between periodic shots is chosen so the whole chosen count is spread over the whole timeline.
 7. Writes `transcricao.md` (with the token estimate in its header) and `prints/` next to the video, and stops the server it started.
 8. Claude reads the Markdown and every screenshot, answers you, and states the token estimate.
+
+Timestamps come from the pause cuts, not from Whisper, whose own timestamps drift on long audio.
+
+### Output
+
+```
+<video name>-transcript/
+  transcricao.md     # one "## [hh:mm:ss]" entry per segment or interval screenshot
+  prints/001.jpg ... # referenced from the Markdown by relative path
+  segments.json      # raw segments with start/end seconds and text
+```
+
+## The model
+
+Transcription runs [Whisper large-v3](https://huggingface.co/openai/whisper-large-v3), the speech recognition model by OpenAI ([announcement](https://openai.com/index/whisper/), [paper](https://arxiv.org/abs/2212.04356), [code](https://github.com/openai/whisper)), through [whisper.cpp](https://github.com/ggml-org/whisper.cpp), a C/C++ port that runs it on CUDA, Metal or CPU. The file is `ggml-large-v3-q5_0.bin` from the [whisper.cpp model repository](https://huggingface.co/ggerganov/whisper.cpp): large-v3 converted to the ggml format and quantized to 5 bits, which brings it to about 1.1 GB with little loss in accuracy. On Windows the server comes from the official [whisper.cpp CUDA image](https://github.com/ggml-org/whisper.cpp/pkgs/container/whisper.cpp). Licenses: the Whisper code and whisper.cpp are MIT; the large-v3 weights are Apache 2.0 on their Hugging Face model card.
+
+`--model openai` uses the OpenAI transcription API instead, with `OPENAI_API_KEY` from the environment.
 
 ## Token cost
 
@@ -40,98 +148,13 @@ Measured on Windows (RTX 4060) with the recommended count:
 
 Tokens per minute fall as videos get longer, because the screenshot count is bounded by the context window, not by the length. The probe estimate landed within 3% of the measured total. Transcription took 10 to 18 seconds per video minute on videos of 2 to 5 minutes, more on clips under a minute where starting the container dominates.
 
-Timestamps come from the pause cuts, not from Whisper, whose own timestamps drift on long audio.
-
-## Output
-
-```
-<video name>-transcript/
-  transcricao.md     # one "## [hh:mm:ss]" entry per segment or interval screenshot
-  prints/001.jpg ... # referenced from the Markdown by relative path
-  segments.json      # raw segments with start/end seconds and text
-```
-
-## Requirements
-
-| | Windows | macOS |
-| --- | --- | --- |
-| Hardware | NVIDIA GPU, driver with CUDA 13 support | Apple Silicon |
-| Runtime | Node 22+, Docker Desktop with WSL2 GPU support | Node 22+, Homebrew |
-| Whisper | `ghcr.io/ggml-org/whisper.cpp:main-cuda` image, about 2.3 GB compressed | `whisper-server` from `brew install whisper-cpp`, Metal |
-| ffmpeg | inside the Docker image | `brew install ffmpeg` |
-| Model | `ggml-large-v3-q5_0.bin`, about 1.1 GB | same |
-
-macOS does not use Docker because containers there cannot reach the GPU (Metal), so Whisper would run on CPU only. On both systems the server lives only for the duration of the job.
-
-## Installation
-
-### 1. Plugin
-
-The repository is private, so the machine needs git access to it: an SSH key loaded in `ssh-agent`, or an HTTPS credential stored by the git credential helper (`gh auth login` then `gh auth setup-git`). Without an SSH key, set `CLAUDE_CODE_PLUGIN_PREFER_HTTPS=1`.
-
-In Claude Code:
-
-```
-/plugin marketplace add Matt-Ferraz/process-video-claude
-/plugin install process-video@process-video-claude
-```
-
-### 2. Whisper and ffmpeg
-
-Windows, with Docker Desktop running:
-
-```bash
-docker pull ghcr.io/ggml-org/whisper.cpp:main-cuda
-```
-
-macOS:
-
-```bash
-brew install whisper-cpp ffmpeg
-```
-
-### 3. Model
-
-The plugin has two options. `max_shots` (default 100, up to 600) is the ceiling for the screenshots Claude chooses per video. `model_dir` is the folder that holds `ggml-large-v3-q5_0.bin`. Claude Code asks for it when the plugin is enabled, and you can change it later in `/config`. If you already have the file somewhere, point the option at its folder instead of downloading it again.
-
-When the option is empty, the model is looked up in the `PROCESS_VIDEO_MODEL_DIR` environment variable, then in `~/.cache/process-video/models`. Setting the variable instead of the option:
-
-Windows:
-
-```bash
-setx PROCESS_VIDEO_MODEL_DIR "C:\path\to\models"
-```
-
-macOS (zsh):
-
-```bash
-echo 'export PROCESS_VIDEO_MODEL_DIR="$HOME/path/to/models"' >> ~/.zshrc
-```
-
-Restart Claude Code afterwards so it sees the variable.
-
-To download the model instead, from a clone of this repository (the file is checked against a pinned SHA-256; without `--model-dir` it goes to `PROCESS_VIDEO_MODEL_DIR` or `~/.cache/process-video/models`):
-
-```bash
-node scripts/install-model.mjs --model-dir "/path/to/models"
-```
-
-### 4. Check
-
-From a clone of this repository, pass the same folder you gave the plugin option (leave the flag out if you use the environment variable):
-
-```bash
-node scripts/env.mjs --model-dir "/path/to/models"
-```
-
-`plan.problems` must be empty. You can also just ask Claude to process a video: the skill runs this check first and tells you what is missing.
-
 ## Usage
 
-Attach the video or paste its path and ask, for example: "summarize this video and list the decisions taken in it". The skill can also run by hand from a clone:
+Attach the video or paste its path and ask, for example: "summarize this video and list the decisions taken in it". The scripts also run by hand from a clone:
 
 ```bash
-node scripts/process-video.mjs path/to/video.mp4 --model-dir "/path/to/models"
+node scripts/probe.mjs path/to/video.mp4 --model-dir "/path/to/models"
+node scripts/process-video.mjs path/to/video.mp4 --model-dir "/path/to/models" --max-shots 80
 ```
 
 | Flag | Default | Meaning |
@@ -139,9 +162,9 @@ node scripts/process-video.mjs path/to/video.mp4 --model-dir "/path/to/models"
 | `--out` | `<video dir>/<name>-transcript` | Output folder |
 | `--model` | `local` | `local`, or `openai` to use the OpenAI transcription API with `OPENAI_API_KEY` from the environment |
 | `--language` | `pt` | Spoken language |
-| `--shot-offset` | `1` | Seconds after a segment starts for its screenshot |
 | `--max-shots` | `60` | Number of screenshots; the skill passes the count Claude chose from `probe.mjs`. The periodic interval is chosen automatically to spread them (at least 1 s). `0` removes the cap |
 | `--shot-interval` | auto | Minimum seconds between periodic screenshots; the cap can only widen it. `0` means no periodic shots |
+| `--shot-offset` | `1` | Seconds after a segment starts for its screenshot |
 | `--audio-only` | auto | No screenshots, timestamp and text only. On by itself when the input has no video stream (a voice message `.m4a`, an `.mp3`) |
 | `--model-dir` | plugin option, then `PROCESS_VIDEO_MODEL_DIR`, then `~/.cache/process-video/models` | Folder with the model |
 
