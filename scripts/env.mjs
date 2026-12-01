@@ -89,7 +89,7 @@ export function choosePlan(env, model) {
   return { backend, ffmpeg: useDockerFfmpeg ? 'docker' : 'path', problems };
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   setModelDirFromArgs(process.argv.slice(2));
   const env = await detect();
   console.log(JSON.stringify({ env, plan: choosePlan(env, 'local') }, null, 2));

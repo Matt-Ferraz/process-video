@@ -49,6 +49,9 @@ const shotInterval = values['shot-interval'] === undefined ? null : Number(value
 const rawMaxShots = values['max-shots'].trim();
 const parsedMaxShots = rawMaxShots === '' ? Number.NaN : Number(rawMaxShots);
 const maxShots = parsedMaxShots >= 0 ? Math.floor(parsedMaxShots) : DEFAULT_MAX_SHOTS;
+if (maxShots === 0 && values['shot-interval'] !== undefined) {
+  log('--max-shots 0 takes no screenshots, so --shot-interval has no effect');
+}
 if (!(shotOffset >= 0) || !(shotInterval === null || shotInterval >= 0)) {
   log('--shot-offset and --shot-interval must be numbers >= 0');
   process.exit(1);
@@ -89,8 +92,8 @@ try {
 
   const samples = extractAudio(ffmpeg, video, path.join(workDir, 'audio.pcm'));
   const duration = samples.length / RATE;
-  const audioOnly = values['audio-only'] || !hasVideoStream(ffmpeg, video);
-  if (audioOnly) log('audio only: no screenshots');
+  const audioOnly = values['audio-only'] || maxShots === 0 || !hasVideoStream(ffmpeg, video);
+  if (audioOnly) log('no screenshots: transcript only');
   const chunks = segment(samples);
   log(`${chunks.length} segments`);
 
