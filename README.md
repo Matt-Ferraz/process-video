@@ -188,3 +188,7 @@ npm test
 ```
 
 Architecture, decisions and what is verified are in `CLAUDE.md`.
+
+## License
+
+Apache License 2.0, see `LICENSE` and `NOTICE`. Redistributions must keep the copyright notice. The model and the Whisper code have their own licenses, listed in the Model section.
