@@ -1,11 +1,11 @@
 {
   "name": "process-video",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "Lets Claude understand a video: transcribes it locally with Whisper and turns it into a Markdown transcript with timestamped screenshots that Claude reads.",
   "author": {
     "name": "Mateus Ferraz"
   },
-  "repository": "https://github.com/Matt-Ferraz/process-video-claude",
+  "repository": "https://github.com/Matt-Ferraz/process-video",
   "license": "UNLICENSED",
   "userConfig": {
     "model_dir": {

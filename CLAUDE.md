@@ -49,7 +49,7 @@ Rules easy to break:
 
 ## Repo conventions
 
-Bump `version` in `.claude-plugin/plugin.json` on every change that should reach installed copies: set `version` pins users to it, so unchanged version means no update. `claude plugin validate .` must pass; its one warning (this CLAUDE.md at plugin root is not loaded as context) is expected, since this file is for working on repo.
+Bump `version` in `.claude-plugin/plugin.json` on every change that should reach installed copies: set `version` pins users to it, so unchanged version means no update. Repo is `Matt-Ferraz/process-video`; marketplace `name` stays `process-video-claude` (install id `process-video@process-video-claude`), because changing it breaks existing installs. `claude plugin validate .` must pass; its one warning (this CLAUDE.md at plugin root is not loaded as context) is expected, since this file is for working on repo.
 
 Conventional Commits, one branch per change, PR, merge only when asked. No co-author or generated-by trailers anywhere. No comments in code. Write docs, commits and code in English.
 
