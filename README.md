@@ -1,4 +1,4 @@
-# process-video-claude
+# process-video
 
 Claude Code plugin that lets Claude understand a video or an audio file.
 
@@ -23,11 +23,11 @@ macOS does not use Docker because containers there cannot reach the GPU (Metal),
 In Claude Code:
 
 ```
-/plugin marketplace add Matt-Ferraz/process-video-claude
+/plugin marketplace add Matt-Ferraz/process-video
 /plugin install process-video@process-video-claude
 ```
 
-From a shell, the same is `claude plugin marketplace add Matt-Ferraz/process-video-claude` and `claude plugin install process-video@process-video-claude`.
+From a shell, the same is `claude plugin marketplace add Matt-Ferraz/process-video` and `claude plugin install process-video@process-video-claude`.
 
 When the plugin is enabled, Claude Code asks for two options (change them later in `/config`):
 
@@ -86,10 +86,10 @@ Then restart Claude Code.
 Paste this into Claude Code on the machine where you want the plugin:
 
 ```
-Install the Claude Code plugin process-video from the marketplace Matt-Ferraz/process-video-claude and get it working on this machine. Follow the Installation section of https://github.com/Matt-Ferraz/process-video-claude/blob/main/README.md.
+Install the Claude Code plugin process-video from the marketplace Matt-Ferraz/process-video and get it working on this machine. Follow the Installation section of https://github.com/Matt-Ferraz/process-video/blob/main/README.md.
 1. Detect the OS. Check node -v (22 or newer). On Windows check docker info and nvidia-smi; on macOS check brew -v and that it is Apple Silicon.
 2. Show me every install or download with its size and wait for my yes before running it: docker pull ghcr.io/ggml-org/whisper.cpp:main-cuda (about 2.3 GB) on Windows, brew install whisper-cpp ffmpeg on macOS, and the model ggml-large-v3-q5_0.bin (about 1.1 GB). Ask me first whether I already have the model somewhere.
-3. Install the plugin with claude plugin marketplace add Matt-Ferraz/process-video-claude and claude plugin install process-video@process-video-claude.
+3. Install the plugin with claude plugin marketplace add Matt-Ferraz/process-video and claude plugin install process-video@process-video-claude.
 4. If the model is missing, download it with node <plugin folder>/scripts/install-model.mjs --model-dir "<folder>" into a folder I approve.
 5. Run node <plugin folder>/scripts/env.mjs --model-dir "<folder>" and fix what plan.problems reports.
 6. Tell me to set model_dir to that folder (the folder, not the .bin file) in /config and to restart Claude Code.
